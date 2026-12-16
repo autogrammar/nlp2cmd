@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-021",
+  "summary": "Connect nlp2cmd wheel setup entry points",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-021/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "pyproject.toml"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [
+    "ticket-020"
+  ],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "039800929bd28d4b268b388bdbc46252abb66ab2",
+    "targetBranch": "main",
+    "outcome": "Make both existing setup console script names import their wheel-contained providers.",
+    "nonGoals": [
+      "The previously named executables keep their names.",
+      "No dependency changes, package release, or privileged execution on the validation host."
+    ],
+    "complexity": "L",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 2,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Point the existing console script entries at the packaged setup providers from ticket-020.",
+      "components": [
+        {
+          "name": "integration",
+          "paths": [
+            "pyproject.toml"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the two entry-point mappings and rerun wheel verification."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "uv build --wheel",
+          "nlp2cmd-setup --help",
+          "nlp2cmd-install-desktop --help"
+        ],
+        "evidence": "project/ticket-021/README.md"
+      }
+    ]
+  }
+}
