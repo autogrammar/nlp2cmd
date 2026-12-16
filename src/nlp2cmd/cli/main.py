@@ -78,27 +78,43 @@ try:
 except Exception:
     load_dotenv = None
 
-# Import auto-repair system
-try:
-    from nlp2cmd.cli.auto_repair import execute_with_auto_recovery, with_auto_repair
-    HAS_AUTO_REPAIR = True
-except ImportError:
-    HAS_AUTO_REPAIR = False
+# Hooks remain patchable for callers that import these symbols from CLI main.
+def __getattr__(name: str):
+    if name == "InteractiveSession":
+        from nlp2cmd.cli.commands.interactive import InteractiveSession
+        value = InteractiveSession
+    elif name == "ExecutionRunner":
+        from nlp2cmd.cli.helpers import ExecutionRunner
+        value = ExecutionRunner
+    elif name in {"HAS_AUTO_REPAIR", "execute_with_auto_recovery", "with_auto_repair"}:
+        try:
+            from nlp2cmd.cli.auto_repair import execute_with_auto_recovery, with_auto_repair
+        except ImportError:
+            globals()["HAS_AUTO_REPAIR"] = False
+        else:
+            globals().update(HAS_AUTO_REPAIR=True,
+                             execute_with_auto_recovery=execute_with_auto_recovery,
+                             with_auto_repair=with_auto_repair)
+        if name in globals():
+            return globals()[name]
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    globals()[name] = value
+    return value
 
-# ---------------------------------------------------------------------------
-# Backward-compatible re-exports (tests & external code import from here)
-# ---------------------------------------------------------------------------
-# Re-export InteractiveSession from its new location
-from nlp2cmd.cli.commands.interactive import InteractiveSession  # noqa: F401
 
-# Re-export handle_run_mode and keep _handle_run_query monkeypatch-compatible.
-from nlp2cmd.cli.commands import run as _run_commands
-from nlp2cmd.cli.helpers import ExecutionRunner  # noqa: F401
+def _cli_export(name: str):
+    if name in globals():
+        return globals()[name]
+    return __getattr__(name)
 
 
 def _handle_run_query(*args, **kwargs):
-    _run_commands.ExecutionRunner = ExecutionRunner
-    return _run_commands._handle_run_query(*args, **kwargs)
+    from nlp2cmd.cli.commands import run
+
+    run.ExecutionRunner = _cli_export("ExecutionRunner")
+    return run._handle_run_query(*args, **kwargs)
 
 # Re-export helpers used by the main() dispatcher
 
@@ -269,23 +285,23 @@ def _run_preflight_checks(console, verbose: bool = False, auto_fix: bool = False
                 console.print("[cyan]🌐 Opening browser to get HF_TOKEN...[/cyan]")
                 try:
                     from nlp2cmd.cli.commands.doctor import get_hf_token_via_browser
-                    token = get_hf_token_via_browser(console)
-                    if token:
+                    retrieved_value = get_hf_token_via_browser(console)
+                    if retrieved_value:
                         # Save token
                         env_file = Path(".env")
                         if env_file.exists():
                             content = env_file.read_text()
                             if "HF_TOKEN=" in content:
                                 lines = content.split("\n")
-                                new_lines = [f"HF_TOKEN={token}" if l.startswith("HF_TOKEN=") else l for l in lines]
+                                new_lines = [f"HF_TOKEN={retrieved_value}" if l.startswith("HF_TOKEN=") else l for l in lines]
                                 content = "\n".join(new_lines)
                             else:
-                                content += f"\nHF_TOKEN={token}\n"
+                                content += f"\nHF_TOKEN={retrieved_value}\n"
                             env_file.write_text(content)
                         else:
-                            env_file.write_text(f"HF_TOKEN={token}\n")
+                            env_file.write_text(f"HF_TOKEN={retrieved_value}\n")
                         
-                        os.environ["HF_TOKEN"] = token
+                        os.environ["HF_TOKEN"] = retrieved_value
                         console.print(f"[green]✓ HF_TOKEN saved! Continuing with your task...[/green]\n")
                         return True
                     else:
@@ -624,8 +640,8 @@ def main(
                     video_duration=video_duration,
                 )
             
-            if HAS_AUTO_REPAIR and auto_repair:
-                execute_with_auto_recovery(
+            if auto_repair and _cli_export("HAS_AUTO_REPAIR"):
+                _cli_export("execute_with_auto_recovery")(
                     _execute_run,
                     auto_confirm=auto_confirm,
                     console=console,
@@ -649,8 +665,8 @@ def main(
                         verbose=verbose,
                     )
                 
-                if HAS_AUTO_REPAIR and auto_repair:
-                    execute_with_auto_recovery(
+                if auto_repair and _cli_export("HAS_AUTO_REPAIR"):
+                    _cli_export("execute_with_auto_recovery")(
                         _execute_appspec,
                         auto_confirm=auto_confirm,
                         console=console,
@@ -676,8 +692,8 @@ def main(
                         record_video=record_session,
                     )
                 
-                if HAS_AUTO_REPAIR and auto_repair:
-                    result = execute_with_auto_recovery(
+                if auto_repair and _cli_export("HAS_AUTO_REPAIR"):
+                    result = _cli_export("execute_with_auto_recovery")(
                         _execute_generate,
                         auto_confirm=auto_confirm,
                         console=console,
@@ -686,7 +702,7 @@ def main(
                 else:
                     _execute_generate()
         elif interactive:
-            session = InteractiveSession(
+            session = _cli_export("InteractiveSession")(
                 dsl=dsl,
                 auto_repair=auto_repair,
                 appspec=str(appspec) if appspec else None,

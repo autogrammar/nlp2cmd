@@ -1,0 +1,74 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-019",
+  "summary": "Defer expensive imports from nlp2cmd CLI discovery",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-019/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/__init__.py",
+    "src/nlp2cmd/cli/main.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d41122eae7f5bf4543a497cab8b7305f6dc7d2ff",
+    "targetBranch": "main",
+    "outcome": "Reduce time spent importing nlp2cmd when discovering its CLI while preserving public exports and dispatch.",
+    "nonGoals": [
+      "No service activation, credential access, release publication or change to protected checks."
+    ],
+    "complexity": "L",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Defer public export and command imports until use. Keep the existing lazy registration, CLI text and default command semantics.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/__init__.py",
+            "src/nlp2cmd/cli/main.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the isolated change and rerun repository validation."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/unit/test_cli_entry_point.py",
+          "nlp2cmd --help"
+        ],
+        "evidence": "project/ticket-019/README.md"
+      }
+    ]
+  }
+}
