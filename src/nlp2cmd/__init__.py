@@ -15,7 +15,6 @@ Architecture (LLM as Planner + Typed Actions):
 Key principle: LLM plans. Code executes. System controls.
 """
 
-__version__ = "1.1.27"
 __author__ = "NLP2CMD Team"
 
 from importlib import import_module
@@ -76,6 +75,12 @@ _CORE_EXPORTS = frozenset({"NLP2CMD", "TransformResult"})
 
 def __getattr__(name: str):
     """Import a public export when it is first requested."""
+    if name == "__version__":
+        from nlp2cmd._version import get_version
+
+        value = get_version()
+        globals()[name] = value
+        return value
     if name in _CORE_EXPORTS:
         # Keep the optional core fallback paired for both exports.
         try:
@@ -93,7 +98,7 @@ def __getattr__(name: str):
 
 
 def __dir__():
-    return sorted(set(globals()) | set(__all__))
+    return sorted(set(globals()) | set(__all__) | {"__version__"})
 
 
 __all__ = [
