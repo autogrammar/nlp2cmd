@@ -147,8 +147,8 @@ all = [
 nlp2cmd = "nlp2cmd.cli.main:cli_entry_point"
 nlp2cmd-mcp = "nlp2cmd.mcp.server:main"
 app2schema = "app2schema.cli:main"
-nlp2cmd-setup = "scripts.setup_external:main"
-nlp2cmd-install-desktop = "scripts.install_desktop_tools:main"
+nlp2cmd-setup = "nlp2cmd.cli.setup_tools:setup_main"
+nlp2cmd-install-desktop = "nlp2cmd.cli.setup_tools:desktop_main"
 
 [project.urls]
 Homepage = "https://github.com/wronai/nlp2cmd"
