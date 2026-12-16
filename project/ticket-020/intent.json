@@ -1,0 +1,87 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-020",
+  "summary": "Fix nlp2cmd wheel setup providers and version",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-020/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/__init__.py",
+    "src/nlp2cmd/_version.py",
+    "src/nlp2cmd/cli/setup_tools.py",
+    "src/nlp2cmd/data/install_desktop_tools.sh"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "cfd10c9072b9e930d2d0d1d8fdd1489a90ef66ed",
+    "targetBranch": "main",
+    "outcome": "Report the installed wheel version and provide wheel-contained implementations for both setup commands.",
+    "nonGoals": [
+      "Entry-point metadata is handled by the integration ticket after these providers merge.",
+      "No package release or privileged execution on the validation host."
+    ],
+    "complexity": "L",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Load the version on first access and locate the desktop installer with the standard package resource API. Reuse the current optional browser-cache manager.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/__init__.py",
+            "src/nlp2cmd/_version.py",
+            "src/nlp2cmd/cli/setup_tools.py",
+            "src/nlp2cmd/data/install_desktop_tools.sh"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the setup provider and version change and rerun repository validation."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "nlp2cmd --version",
+          "python -m pytest -q tests/unit/test_cli_entry_point.py"
+        ],
+        "evidence": "project/ticket-020/README.md"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "uv build --wheel",
+          "bash -n src/nlp2cmd/data/install_desktop_tools.sh"
+        ],
+        "evidence": "project/ticket-020/README.md"
+      }
+    ]
+  }
+}
