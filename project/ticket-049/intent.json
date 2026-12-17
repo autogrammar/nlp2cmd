@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-049",
+  "summary": "Restore shadowed shell entity patterns for file and process_name",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-049/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/generation/regex.py",
+    "tests/unit/test_regex_shell_duplicate_keys.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "622e070ec85967151921b4b8b9b9961bd4b12ccf",
+    "targetBranch": "main",
+    "outcome": "RegexEntityExtractor.SHELL_PATTERNS has one 'file' and one 'process_name' entry; the shadowed path and process-search patterns work again as fallbacks after the patterns that matched before (PLF-138).",
+    "nonGoals": [
+      "No change to the patterns themselves, their first-match order, or other domains."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Merge each duplicated key into its first dict position: the previously effective (later) list first, then the shadowed list. First-match extraction keeps every previous match.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/generation/regex.py",
+            "tests/unit/test_regex_shell_duplicate_keys.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_regex_shell_duplicate_keys.py"
+        ],
+        "evidence": "project/ticket-049/README.md"
+      }
+    ]
+  }
+}
