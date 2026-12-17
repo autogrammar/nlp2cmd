@@ -1,0 +1,203 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-026",
+  "summary": "Upgrade new-project adoption to the published 0.20.160 allocator",
+  "workstream": "governance",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    ".githooks/commit-msg",
+    ".githooks/pre-commit",
+    ".githooks/pre-push",
+    ".github/workflows/new-project-branch-hygiene.yml",
+    ".github/workflows/new-project-governance.yml",
+    ".governance/AGENT_DECISIONS.md",
+    ".governance/agent-hosts.json",
+    ".governance/agent-hosts.schema.json",
+    ".governance/agent_host_check.py",
+    ".governance/bootstrap_adoption_split.py",
+    ".governance/bootstrap_packaging_scope.py",
+    ".governance/branch_intent_reconciliation.py",
+    ".governance/branch_lifecycle_check.py",
+    ".governance/change-evaluation.schema.json",
+    ".governance/change-lease.schema.json",
+    ".governance/change_lease_check.py",
+    ".governance/check_required_checks.py",
+    ".governance/continuity_namespace.py",
+    ".governance/controller_store_compaction.py",
+    ".governance/decision_record.py",
+    ".governance/diagnostics.json",
+    ".governance/docs/LOCAL_CI_PUBLICATION.md",
+    ".governance/docs/SNAPSHOT_MIGRATION.md",
+    ".governance/docs/information/continuity-namespaces.md",
+    ".governance/error/GOV-AGENT-HOST.md",
+    ".governance/error/GOV-ARCHITECTURE-001.md",
+    ".governance/error/GOV-CHANGE-LEASE.md",
+    ".governance/error/GOV-HOST-MERGE.md",
+    ".governance/error/GOV-IDLE-TAKEOVER.md",
+    ".governance/error/GOV-INTENT.md",
+    ".governance/error/GOV-PACKAGING.md",
+    ".governance/error/GOV-PHYS.md",
+    ".governance/error/GOV-PUSH.md",
+    ".governance/error/GOV-TICKET-ALLOCATION.md",
+    ".governance/error/GOV-VERSION.md",
+    ".governance/error/GOV-WORK-CONTINUITY.md",
+    ".governance/error/GOV-WORK-START.md",
+    ".governance/generate_required_checks.py",
+    ".governance/governance_check.py",
+    ".governance/idle_takeover.py",
+    ".governance/intent.schema.json",
+    ".governance/legacy_terminal_retirement.py",
+    ".governance/managed-copies.json",
+    ".governance/manifest.base.json",
+    ".governance/manifest.json",
+    ".governance/manifest.lock.json",
+    ".governance/manifest.schema.json",
+    ".governance/owner_handoff.py",
+    ".governance/package-manifest.json",
+    ".governance/physical-contracts.schema.json",
+    ".governance/policy-dsl.lock.json",
+    ".governance/policy_dsl_check.py",
+    ".governance/precommit_standard_update.py",
+    ".governance/prune_merged_worktrees.py",
+    ".governance/remediation_intent.py",
+    ".governance/repository_policy.py",
+    ".governance/required-checks.schema.json",
+    ".governance/reusable-workflows.schema.json",
+    ".governance/seed_baseline.py",
+    ".governance/snapshot_allocation.py",
+    ".governance/snapshot_migration.py",
+    ".governance/standard-adoption-plan.schema.json",
+    ".governance/standard-adoption.schema.json",
+    ".governance/standard-packs.json",
+    ".governance/standard-propagation-request.schema.json",
+    ".governance/standard_pack_check.py",
+    ".governance/terminal-receipt-registry.schema.json",
+    ".governance/terminal_lease_release.py",
+    ".governance/ticket-activity.json",
+    ".governance/ticket-activity.schema.json",
+    ".governance/ticket-allocation-receipt.schema.json",
+    ".governance/ticket-allocation-request.schema.json",
+    ".governance/ticket-allocation.schema.json",
+    ".governance/ticket_activity.py",
+    ".governance/ticket_allocation.py",
+    ".governance/ticket_index_merge_driver.py",
+    ".governance/ticket_input.py",
+    ".governance/ticket_recovery.py",
+    ".governance/ticket_restoration.py",
+    ".governance/ticket_storage.py",
+    ".governance/work-start-report.schema.json",
+    ".governance/work_continuity.py",
+    ".governance/work_start_check.py",
+    ".governance/workspace_lifecycle_check.py",
+    ".governance/worktree_guard.py",
+    ".governance/worktree_overlap_check.py",
+    ".governance/worktree_path_check.py",
+    ".governance/worktrees.lock.json",
+    ".governance/worktrees.schema.json",
+    "AGENTS.md",
+    "TODO.md",
+    "examples/04_domain_specific/__init__.py",
+    "project/TICKETS.md",
+    "project/governance-check.bat",
+    "project/governance-check.sh",
+    "project/new-ticket.sh",
+    "project/readme.sh",
+    "project/ticket-026/**",
+    "pyproject.toml",
+    "scripts/install-agent-hosts.sh",
+    "scripts/runtime.sh",
+    "wellmanifest_governance.py",
+    "worktree-guard.yaml"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "3067b287742466ed7e58716dff90fd2de1698b9f",
+    "targetBranch": "main",
+    "outcome": "Adopt the published wellmanifest/new-project 0.20.160 managed package and lock over 0.20.35 so native allocation creates canonical worktrees and leases while remaining compatible with the protected governance runtime.",
+    "nonGoals": [
+      "No application behavior changes outside managed governance files.",
+      "No change to review, merge or publication authority.",
+      "No manual edits to managed targets outside the published adoption updater."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 9,
+      "maxAffectedComponents": 3,
+      "maxPublicInterfaceChanges": 2,
+      "maxRuntimeDependencies": 0
+    },
+    "standardAdoption": {
+      "sourceRepository": "wellmanifest/new-project",
+      "fromRevision": "cfaa0bf0ea6b0e7349fed0bb62b5ce15792d687d",
+      "toRevision": "2b2b470ab9c720cc5e613199ee19a60b0715b8c0",
+      "managedTargetTakeovers": [
+        {
+          "path": ".governance/policy-dsl.lock.json",
+          "baseDigest": "2344eeb881a06c7ce2e4257de95087ae9594b0b1649892e068c8d014bce90d39"
+        },
+        {
+          "path": ".governance/policy_dsl_check.py",
+          "baseDigest": "1ebed8ada3f687bf82de235b352ec1ce94b606887ad2a1657d66bd58f04314e8"
+        }
+      ]
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Run the published goal governance adopt --source-revision 2b2b470ab9c720cc5e613199ee19a60b0715b8c0 upgrade. It replaces only managed targets declared by the package manifest and lock, updates manifest.lock.json and the pyproject standard pin, and preserves target-owned manifest coordination values. 0.20.160 is the newest published release compatible with the protected NEW_PROJECT_RUNTIME_SHA (d757476...) used by the governance workflow; 0.20.176 adds a ticket-activity owner-decision rule the pinned runtime rejects.",
+      "components": [
+        {
+          "name": "governance",
+          "paths": [
+            ".governance/manifest.json",
+            ".governance/manifest.lock.json",
+            ".githooks/**",
+            ".github/workflows/**",
+            ".governance/**",
+            "AGENTS.md",
+            "project/governance-check.*",
+            "project/new-ticket.sh",
+            "project/readme.sh",
+            "scripts/**",
+            "pyproject.toml",
+            "wellmanifest_governance.py",
+            "worktree-guard.yaml",
+            "examples/04_domain_specific/__init__.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Native ticket allocation at standard 0.20.176 creates canonical linked worktrees and change leases."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit; the 0.20.35 lock, managed scripts and pyproject pin return from Git."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "./project/governance-check.sh",
+          "python3 -m pytest -q tests/unit/test_mcp_server.py"
+        ],
+        "evidence": "project/ticket-026/README.md"
+      }
+    ]
+  }
+}
