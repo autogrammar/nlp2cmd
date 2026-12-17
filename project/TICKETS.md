@@ -19,4 +19,8 @@
 | **ticket-016** | [`README.md`](./ticket-016/README.md) | - | - | - | - | - |
 | **ticket-017** | [`README.md`](./ticket-017/README.md) | - | - | - | - | - |
 | **ticket-018** | [`README.md`](./ticket-018/README.md) | - | - |  [`ai-codex.md`](./ticket-018/ai-codex.md) | - | - |
+| **ticket-019** | [`README.md`](./ticket-019/README.md) | - | - |  [`ai-codex.md`](./ticket-019/ai-codex.md) | - | - |
+| **ticket-020** | [`README.md`](./ticket-020/README.md) | - | - |  [`ai-codex.md`](./ticket-020/ai-codex.md) | - | - |
+| **ticket-021** | [`README.md`](./ticket-021/README.md) | - | - |  [`ai-codex.md`](./ticket-021/ai-codex.md) | - | - |
+| **ticket-022** | [`README.md`](./ticket-022/README.md) | - | - |  [`ai-codex.md`](./ticket-022/ai-codex.md) | - | - |
 <!-- AUTO:TICKET_INDEX:END -->
