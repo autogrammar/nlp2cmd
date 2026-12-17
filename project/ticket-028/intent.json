@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-028",
+  "summary": "Reduce _run_dom_multi_action_dispatch complexity with characterization tests (STARTER-009)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-028/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/pipeline_runner_browser_dispatch.py",
+    "tests/unit/test_browser_dispatch.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "ced6eaea42b0bfe029454f148d0bfd06d258bea1",
+    "targetBranch": "main",
+    "outcome": "BrowserDispatchMixin._run_dom_multi_action_dispatch drops from cyclomatic complexity 15 to 5, delegating session setup, video configuration, action sequencing, single-action dispatch and browser cleanup with unchanged behavior, pinned by 10 characterization tests (STARTER-009).",
+    "nonGoals": [
+      "No behavior change in browser action dispatch, Playwright handling or error messages.",
+      "No new runtime dependency.",
+      "No changes to ActionDispatcher handlers or legacy _run_dom_multi_action."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Extract session preparation, video configuration, action sequence execution, single-action dispatch and browser cleanup into private helpers on BrowserDispatchMixin; the public method keeps its validation order and return values.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/pipeline_runner_browser_dispatch.py",
+            "tests/unit/test_browser_dispatch.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit; the characterization tests also pass on the previous implementation."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_browser_dispatch.py",
+          "python3 -m pytest -q tests/unit/test_browser_dispatch.py tests/unit/test_dom_actions.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-028/README.md"
+      }
+    ]
+  }
+}
