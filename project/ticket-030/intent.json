@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-030",
+  "summary": "Reduce _check_output complexity with characterization tests",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-030/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/post_execution/checker.py",
+    "tests/unit/test_post_execution_checker.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "e797d171414c291662b0a91404d1dd0daf6b9584",
+    "targetBranch": "main",
+    "outcome": "_check_output drops from cyclomatic complexity 36 to 4 by delegating returncode, line-bound, regex, substring, forbidden-substring, warning and non-empty checks to focused helpers with unchanged behavior and violation ordering, pinned by 10 new characterization tests.",
+    "nonGoals": [
+      "No behavior change in post-execution validation outputs, ordering or messages.",
+      "No new runtime dependency.",
+      "No changes to infer_post_check_spec, check_step_output or check_plan_outputs."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Extract private validation helpers for each output check and keep _check_output as the ordered orchestrator.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/post_execution/checker.py",
+            "tests/unit/test_post_execution_checker.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit; the characterization tests also pass on the previous implementation."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_post_execution_checker.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-030/README.md"
+      }
+    ]
+  }
+}
