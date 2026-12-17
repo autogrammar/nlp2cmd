@@ -15,16 +15,17 @@ class DockerValidator(BaseValidator):
     _IMAGE_RE = re.compile(
         r"^(?:(?:[a-z0-9]+(?:[._-][a-z0-9]+)*)/)*[a-z0-9]+(?:[._-][a-z0-9]+)*(?::[A-Za-z0-9][A-Za-z0-9._-]{0,127})?$"
     )
+    DANGEROUS_MOUNTS = ["-v /:/", "-v /etc:", "-v /var/run/docker.sock"]
 
     @staticmethod
-    def _iter_publish_ports(tokens: list[str]) -> list[int]:
+    def _iter_publish_ports(words: list[str]) -> list[int]:
         ports: list[int] = []
         i = 0
-        while i < len(tokens):
-            t = tokens[i]
+        while i < len(words):
+            t = words[i]
             if t in {"-p", "--publish"}:
-                if i + 1 < len(tokens):
-                    spec = tokens[i + 1]
+                if i + 1 < len(words):
+                    spec = words[i + 1]
                     ports.extend(DockerValidator._parse_ports_from_spec(spec))
                     i += 2
                     continue
@@ -36,10 +37,6 @@ class DockerValidator(BaseValidator):
 
     @staticmethod
     def _parse_ports_from_spec(spec: str) -> list[int]:
-        # handle forms:
-        # - 8080:80
-        # - 127.0.0.1:8080:80
-        # - 8080:80/tcp
         if not isinstance(spec, str) or not spec:
             return []
         cleaned = spec.split("/", 1)[0]
@@ -62,65 +59,39 @@ class DockerValidator(BaseValidator):
         return cls._IMAGE_RE.match(image) is not None
 
     @staticmethod
-    def _find_docker_image(tokens: list[str], *, subcommand: str) -> Optional[str]:
-        if not tokens:
+    def _find_docker_image(words: list[str], *, subcommand: str) -> Optional[str]:
+        if not words:
             return None
-        tokens_lower = [t.lower() for t in tokens]
-        if subcommand not in tokens_lower:
+        words_lower = [t.lower() for t in words]
+        if subcommand not in words_lower:
             return None
-        idx = tokens_lower.index(subcommand)
-
+        idx = words_lower.index(subcommand)
         if subcommand == "pull":
-            for t in tokens[idx + 1 :]:
+            for t in words[idx + 1 :]:
                 if t.startswith("-"):
                     continue
                 return t
             return None
-
         if subcommand != "run":
             return None
-
         opts_with_arg = {
-            "-p",
-            "--publish",
-            "-e",
-            "--env",
-            "-v",
-            "--volume",
-            "--entrypoint",
-            "--user",
-            "-u",
-            "--network",
-            "--name",
-            "--label",
-            "--memory",
-            "--cpus",
-            "--security-opt",
+            "-p", "--publish", "-e", "--env", "-v", "--volume", "--entrypoint",
+            "--user", "-u", "--network", "--name", "--label", "--memory",
+            "--cpus", "--security-opt",
         }
         inline_prefixes = ("-p", "-e", "-v", "-u")
         inline_equals_prefixes = (
-            "--publish=",
-            "--env=",
-            "--volume=",
-            "--entrypoint=",
-            "--user=",
-            "--network=",
-            "--name=",
-            "--label=",
-            "--memory=",
-            "--cpus=",
+            "--publish=", "--env=", "--volume=", "--entrypoint=", "--user=",
+            "--network=", "--name=", "--label=", "--memory=", "--cpus=",
             "--security-opt=",
         )
-
         i = idx + 1
-        while i < len(tokens):
-            t = tokens[i]
-            tl = tokens_lower[i]
-
+        while i < len(words):
+            t = words[i]
+            tl = words_lower[i]
             if tl == "--":
                 i += 1
                 continue
-
             if tl.startswith("-"):
                 if tl.startswith(inline_equals_prefixes):
                     i += 1
@@ -133,19 +104,85 @@ class DockerValidator(BaseValidator):
                     continue
                 i += 1
                 continue
-
             return t
         return None
 
+    @staticmethod
+    def _has_root_user(words_lower: list[str]) -> bool:
+        for i, item in enumerate(words_lower):
+            if item in {"--user", "-u"} and i + 1 < len(words_lower):
+                if words_lower[i + 1] == "root":
+                    return True
+            if item.startswith("--user=") and item.split("=", 1)[1] == "root":
+                return True
+        return False
+
+    @staticmethod
+    def _check_build_context(content_lower: str, words: list[str],
+                             warnings: list[str], suggestions: list[str]) -> None:
+        if not content_lower.startswith("docker build"):
+            return
+        context = None
+        for item in reversed(words[2:]):
+            if not item.startswith("-"):
+                context = item
+                break
+        if context == "/":
+            warnings.append("Build context is root directory")
+            suggestions.append("Use a narrower build context than '/'")
+
+    @staticmethod
+    def _check_ports(words: list[str], errors: list[str]) -> None:
+        for port in DockerValidator._iter_publish_ports(words):
+            if port < 1 or port > 65535:
+                errors.append(f"Invalid port: {port}")
+
+    def _check_image(self, content_lower: str, words: list[str], errors: list[str]) -> None:
+        if content_lower.startswith("docker run"):
+            image = self._find_docker_image(words, subcommand="run")
+        elif content_lower.startswith("docker pull"):
+            image = self._find_docker_image(words, subcommand="pull")
+        else:
+            return
+        if image and not self._is_valid_image_name(image):
+            errors.append(f"Invalid image name: {image}")
+
+    @staticmethod
+    def _check_privileged(content: str, warnings: list[str], suggestions: list[str]) -> None:
+        if "--privileged" in content:
+            warnings.append("Privileged mode grants full host access")
+            suggestions.append("Consider using specific capabilities instead")
+
+    @staticmethod
+    def _check_network(content: str, warnings: list[str]) -> None:
+        if "--network host" in content or "--net=host" in content:
+            warnings.append("Host network bypasses network isolation")
+
+    @staticmethod
+    def _check_mounts(content: str, content_lower: str, warnings: list[str]) -> None:
+        for mount in DockerValidator.DANGEROUS_MOUNTS:
+            if mount in content:
+                if "docker.sock" in mount:
+                    warnings.append("Docker socket mount detected")
+                else:
+                    warnings.append(f"Dangerous volume mount: {mount}")
+        if "docker.sock" in content_lower:
+            warnings.append("Docker socket mount detected")
+
+    @staticmethod
+    def _check_image_tag(content_lower: str, warnings: list[str], suggestions: list[str]) -> None:
+        parts = content_lower.split()
+        for i, part in enumerate(parts):
+            if part in ["run", "pull"] and i + 1 < len(parts):
+                image = parts[i + 1]
+                if not image.startswith("-") and ":" not in image:
+                    warnings.append(f"Image '{image}' has no tag, using :latest")
+                    suggestions.append("Specify explicit image tag for reproducibility")
+
     def validate(self, content: str) -> ValidationResult:
         """Validate Docker command or Dockerfile."""
-        errors = []
-        warnings = []
-        suggestions = []
-
         content_stripped = (content or "").strip()
         content_lower = content_stripped.lower()
-
         is_docker_cmd = (
             content_lower.startswith("docker ")
             or content_lower.startswith("docker-compose")
@@ -163,93 +200,28 @@ class DockerValidator(BaseValidator):
                 warnings=[],
                 suggestions=["Prefix the command with 'docker' or provide a Dockerfile"],
             )
+        words = content_stripped.split()
+        words_lower = [t.lower() for t in words]
+        errors: list[str] = []
+        warnings: list[str] = []
+        suggestions: list[str] = []
 
-        tokens = content_stripped.split()
-        tokens_lower = [t.lower() for t in tokens]
-
-        # Root user warning
-        is_root_user = False
-        for i, t in enumerate(tokens_lower):
-            if t in {"--user", "-u"} and i + 1 < len(tokens_lower):
-                if tokens_lower[i + 1] == "root":
-                    is_root_user = True
-                    break
-            if t.startswith("--user=") and t.split("=", 1)[1] == "root":
-                is_root_user = True
-                break
-        if is_root_user:
+        if self._has_root_user(words_lower):
             warnings.append("Running container as root user")
-
-        # docker rm force warning
-        if content_lower.startswith("docker rm") and (" -f" in content_lower or " --force" in content_lower or "-f" in tokens_lower):
+        if content_lower.startswith("docker rm") and (" -f" in content_lower or " --force" in content_lower or "-f" in words_lower):
             warnings.append("Force removal detected (-f/--force)")
-
-        # docker kill warning
         if content_lower.startswith("docker kill"):
             warnings.append("docker kill sends SIGKILL immediately")
-
-        # docker build context warning
-        if content_lower.startswith("docker build"):
-            # find last token that isn't a flag
-            context = None
-            for t in reversed(tokens[2:]):
-                if not t.startswith("-"):
-                    context = t
-                    break
-            if context == "/":
-                warnings.append("Build context is root directory")
-                suggestions.append("Use a narrower build context than '/'")
-
-        # Validate published ports
-        for port in self._iter_publish_ports(tokens):
-            if port < 1 or port > 65535:
-                errors.append(f"Invalid port: {port}")
-
-        # Validate image name for docker run / pull
-        if content_lower.startswith("docker run"):
-            image = self._find_docker_image(tokens, subcommand="run")
-            if image and not self._is_valid_image_name(image):
-                errors.append(f"Invalid image name: {image}")
-        elif content_lower.startswith("docker pull"):
-            image = self._find_docker_image(tokens, subcommand="pull")
-            if image and not self._is_valid_image_name(image):
-                errors.append(f"Invalid image name: {image}")
-
-        # Check for privileged mode
-        if "--privileged" in content:
-            warnings.append("Privileged mode grants full host access")
-            suggestions.append("Consider using specific capabilities instead")
-
-        # Check for host network
-        if "--network host" in content or "--net=host" in content:
-            warnings.append("Host network bypasses network isolation")
-
-        # Check for dangerous volume mounts
-        dangerous_mounts = ["-v /:/", "-v /etc:", "-v /var/run/docker.sock"]
-        for mount in dangerous_mounts:
-            if mount in content:
-                if "docker.sock" in mount:
-                    warnings.append("Docker socket mount detected")
-                else:
-                    warnings.append(f"Dangerous volume mount: {mount}")
-
-        # docker socket mount warning (more general check)
-        if "docker.sock" in content_lower:
-            warnings.append("Docker socket mount detected")
-
-        # Check for image tag
-        parts = content_lower.split()
-        for i, part in enumerate(parts):
-            if part in ["run", "pull"] and i + 1 < len(parts):
-                image = parts[i + 1]
-                if not image.startswith("-") and ":" not in image:
-                    warnings.append(f"Image '{image}' has no tag, using :latest")
-                    suggestions.append("Specify explicit image tag for reproducibility")
-
+        self._check_build_context(content_lower, words, warnings, suggestions)
+        self._check_ports(words, errors)
+        self._check_image(content_lower, words, errors)
+        self._check_privileged(content, warnings, suggestions)
+        self._check_network(content, warnings)
+        self._check_mounts(content, content_lower, warnings)
+        self._check_image_tag(content_lower, warnings, suggestions)
         return ValidationResult(
             is_valid=len(errors) == 0,
             errors=errors,
             warnings=warnings,
             suggestions=suggestions,
         )
-
