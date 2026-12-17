@@ -49,6 +49,70 @@ DEMO_SCENARIOS = [
 ]
 
 
+ASSESSMENT_ICONS = {"drawn": "✅", "missing": "⬜", "wrong": "❌", "partial": "⚠️"}
+
+
+def _print_validation_report(shape: str, color: str, description: str, report) -> None:
+    print(f"\n{'='*60}")
+    print("📊 Validation Report")
+    print(f"{'='*60}")
+    print(f"   Shape:       {shape}")
+    print(f"   Color:       {color}")
+    print(f"   Description: {description}")
+    print(f"   Progress:    {report.summary()}")
+    print(f"   Match:       {report.overall_match:.0%}")
+    print(f"   Time:        {report.validation_time_ms:.0f}ms")
+    if report.scene_description:
+        print("\n   👁️ What Qwen VL sees:")
+        print(f"      {report.scene_description}")
+    for assessment in report.assessments:
+        icon = ASSESSMENT_ICONS.get(assessment.status.value, "?")
+        extra = f" — {assessment.issue}" if assessment.issue else ""
+        print(f"   {icon} {assessment.name}: {assessment.status.value}{extra}")
+    actions = report.next_actions()
+    if actions:
+        print("\n   📋 Suggested actions:")
+        for action in actions:
+            print(f"      → {action}")
+
+
+async def _apply_corrections(page, drawer, validator, plan, report, canvas, verbose):
+    print("\n🔧 Applying corrections (up to 3 iterations)...")
+    for iteration in range(3):
+        remaining = report.remaining
+        if not remaining:
+            break
+        for assessment in remaining:
+            plan_obj = next((o for o in plan.objects if o["name"] == assessment.name), None)
+            obj_color = plan_obj.get("color", "#000000") if plan_obj else "#000000"
+            await drawer.draw(
+                assessment.name, color=obj_color,
+                cx=canvas.width / 2, cy=canvas.height / 2,
+                size=min(canvas.width, canvas.height) * 0.25,
+                verify=False, verbose=verbose,
+            )
+        report = await validator.check_progress(page, plan, report, verbose=verbose)
+        print(f"   Iteration {iteration + 1}: {report.summary()}")
+        if report.all_done:
+            break
+    return report
+
+
+def _build_output(shape, color, description, report, screenshot_path, elapsed):
+    return {
+        "shape": shape,
+        "color": color,
+        "description": description,
+        "progress": report.summary(),
+        "match": report.overall_match,
+        "scene_description": report.scene_description,
+        "done": [a.name for a in report.done],
+        "remaining": [a.name for a in report.remaining],
+        "screenshot": screenshot_path,
+        "time_ms": elapsed,
+    }
+
+
 async def draw_and_validate(shape: str, color: str, description: str,
                             headless: bool = False, correct: bool = False,
                             verbose: bool = True, use_vision: bool = True) -> dict:
@@ -108,73 +172,16 @@ async def draw_and_validate(shape: str, color: str, description: str,
         validator = DrawValidationSkill(use_vision=use_vision)
         report = await validator.validate(page, plan, verbose=verbose)
 
-        # Display report
-        print(f"\n{'='*60}")
-        print(f"📊 Validation Report")
-        print(f"{'='*60}")
-        print(f"   Shape:       {shape}")
-        print(f"   Color:       {color}")
-        print(f"   Description: {description}")
-        print(f"   Progress:    {report.summary()}")
-        print(f"   Match:       {report.overall_match:.0%}")
-        print(f"   Time:        {report.validation_time_ms:.0f}ms")
+        _print_validation_report(shape, color, description, report)
 
-        if report.scene_description:
-            print(f"\n   👁️ What Qwen VL sees:")
-            print(f"      {report.scene_description}")
-
-        for a in report.assessments:
-            icons = {"drawn": "✅", "missing": "⬜", "wrong": "❌", "partial": "⚠️"}
-            icon = icons.get(a.status.value, "?")
-            extra = f" — {a.issue}" if a.issue else ""
-            print(f"   {icon} {a.name}: {a.status.value}{extra}")
-
-        if report.next_actions():
-            print(f"\n   📋 Suggested actions:")
-            for action in report.next_actions():
-                print(f"      → {action}")
-
-        # Iterative correction if requested
         if correct and not report.all_done:
-            print(f"\n🔧 Applying corrections (up to 3 iterations)...")
-            for iteration in range(3):
-                remaining = report.remaining
-                if not remaining:
-                    break
-
-                for assessment in remaining:
-                    plan_obj = next(
-                        (o for o in plan.objects if o["name"] == assessment.name), None
-                    )
-                    obj_color = plan_obj.get("color", "#000000") if plan_obj else "#000000"
-                    await drawer.draw(
-                        assessment.name, color=obj_color,
-                        cx=canvas.width / 2, cy=canvas.height / 2,
-                        size=min(canvas.width, canvas.height) * 0.25,
-                        verify=False, verbose=verbose,
-                    )
-
-                report = await validator.check_progress(page, plan, report, verbose=verbose)
-                print(f"   Iteration {iteration + 1}: {report.summary()}")
-                if report.all_done:
-                    break
+            report = await _apply_corrections(
+                page, drawer, validator, plan, report, canvas, verbose
+            )
 
         print(f"{'='*60}")
-
         elapsed = (time.time() - t0) * 1000
-
-        output = {
-            "shape": shape,
-            "color": color,
-            "description": description,
-            "progress": report.summary(),
-            "match": report.overall_match,
-            "scene_description": report.scene_description,
-            "done": [a.name for a in report.done],
-            "remaining": [a.name for a in report.remaining],
-            "screenshot": screenshot_path,
-            "time_ms": elapsed,
-        }
+        output = _build_output(shape, color, description, report, screenshot_path, elapsed)
 
         # Save report
         report_path = _HERE / "logs" / f"validation_{shape}_{color}.json"

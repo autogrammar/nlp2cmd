@@ -141,3 +141,46 @@ class TestKubernetesValidator:
         result = validator.validate("kubectl get pods --watch")
         assert result.is_valid  # Valid but with warning
         assert any("watch" in warning.lower() for warning in result.warnings)
+
+
+class TestKubernetesValidatorCharacterization:
+    """Exact message and ordering characterization for the split rule helpers."""
+
+    @pytest.fixture
+    def validator(self) -> KubernetesValidator:
+        return KubernetesValidator()
+
+    def test_yaml_manifest_is_valid(self, validator):
+        result = validator.validate("apiVersion: v1\nkind: Pod")
+        assert result.is_valid is True
+        assert result.errors == [] and result.warnings == [] and result.suggestions == []
+
+    def test_delete_system_namespace_and_all_namespaces_order(self, validator):
+        result = validator.validate("kubectl delete pod x -n kube-system -a --force")
+        assert result.errors == [
+            "Delete in system namespace is blocked: kube-system",
+            "Delete across all namespaces is very dangerous",
+        ]
+        assert result.warnings == ["Force delete / grace period override detected"]
+        assert result.suggestions == []
+
+    def test_default_delete_warning_and_suggestion(self, validator):
+        result = validator.validate("kubectl delete pod x")
+        assert result.is_valid is True
+        assert result.warnings == ["Deleting in default namespace; consider specifying -n"]
+        assert result.suggestions == ["Consider specifying namespace with -n"]
+
+    def test_invalid_replica_parser_error(self, validator):
+        result = validator.validate("kubectl scale deployment app --replicas=abc")
+        assert result.errors == ["Invalid replica count"] and result.is_valid is False
+
+    def test_apply_and_watch_warning_order(self, validator):
+        result = validator.validate("kubectl apply -f missing-contract.yaml --watch")
+        assert result.errors == []
+        assert result.warnings == ["File not found: missing-contract.yaml", "Watch operation requested"]
+
+    def test_logs_all_namespaces_and_port_forward(self, validator):
+        logs = validator.validate("kubectl logs -a pods")
+        assert logs.warnings == ["Logs across all namespaces requested"]
+        port = validator.validate("kubectl portforward pod 8080:80")
+        assert port.warnings == ["Port forward operation detected"]

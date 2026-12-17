@@ -41,6 +41,54 @@ from nlp2cmd.skills.drawing import (
 from nlp2cmd.skills.drawing.renderers.playwright import PlaywrightRenderer
 
 
+def _build_result(description, plan, report, iteration, elapsed, screenshot_dir, initial_path, final_path):
+    return {
+        "description": description,
+        "shapes": plan.object_names,
+        "progress": report.summary(),
+        "all_done": report.all_done,
+        "iterations": iteration,
+        "total_time_ms": elapsed,
+        "screenshots": {"initial": initial_path, "final": final_path},
+        "success": report.progress_pct > 0,
+    }
+
+
+def _result_icon(report):
+    return "✅" if report.all_done else ("⚠️" if report.progress_pct > 0 else "❌")
+
+
+async def _apply_fix_loop(page, drawer, validator, plan, report, canvas,
+                          max_iterations, verbose):
+    iteration = 0
+    while not report.all_done and iteration < max_iterations:
+        iteration += 1
+        remaining = report.next_actions()
+        if not remaining:
+            break
+
+        print(f"🔄 Iteration {iteration}: fixing {len(remaining)} issues...")
+        for action in remaining[:3]:
+            print(f"   → {action}")
+
+        for assessment in report.remaining:
+            plan_obj = next(
+                (o for o in plan.objects if o["name"] == assessment.name), None
+            )
+            obj_color = plan_obj.get("color", "#000000") if plan_obj else "#000000"
+            await drawer.draw(
+                assessment.name, color=obj_color,
+                cx=canvas.width / 2, cy=canvas.height / 2,
+                size=min(canvas.width, canvas.height) * 0.25,
+                verify=False, verbose=verbose,
+            )
+
+        report = await validator.check_progress(page, plan, report, verbose=verbose)
+        print(f"   After iteration {iteration}: {report.summary()}")
+        print()
+    return report, iteration
+
+
 # ── Main Pipeline ────────────────────────────────────────────────────────
 
 async def run_autonomous(description: str, headless: bool = False,
@@ -123,52 +171,21 @@ async def run_autonomous(description: str, headless: bool = False,
         print(f"   {report.summary()}")
         print()
 
-        iteration = 0
-        while not report.all_done and iteration < max_iterations:
-            iteration += 1
-            remaining = report.next_actions()
-            if not remaining:
-                break
-
-            print(f"🔄 Iteration {iteration}: fixing {len(remaining)} issues...")
-            for action in remaining[:3]:
-                print(f"   → {action}")
-
-            # Re-draw missing objects
-            for assessment in report.remaining:
-                plan_obj = next(
-                    (o for o in plan.objects if o["name"] == assessment.name), None
-                )
-                obj_color = plan_obj.get("color", "#000000") if plan_obj else "#000000"
-                await drawer.draw(
-                    assessment.name, color=obj_color,
-                    cx=canvas.width / 2, cy=canvas.height / 2,
-                    size=min(canvas.width, canvas.height) * 0.25,
-                    verify=False, verbose=verbose,
-                )
-
-            # Re-validate
-            report = await validator.check_progress(page, plan, report, verbose=verbose)
-            print(f"   After iteration {iteration}: {report.summary()}")
-            print()
+        report, iteration = await _apply_fix_loop(
+            page, drawer, validator, plan, report, canvas, max_iterations, verbose
+        )
 
         # Final screenshot
         final_path = str(screenshot_dir / "autonomous_final.png")
         await renderer.screenshot(final_path)
 
         elapsed = (time.time() - t0) * 1000
-        result = {
-            "description": description,
-            "shapes": plan.object_names,
-            "progress": report.summary(),
-            "all_done": report.all_done,
-            "iterations": iteration,
-            "total_time_ms": elapsed,
-            "screenshots": {"initial": initial_path, "final": final_path},
-            "success": report.progress_pct > 0,
-        }
+        result = _build_result(
+            description, plan, report, iteration, elapsed, screenshot_dir,
+            initial_path, final_path,
+        )
 
-        icon = "✅" if report.all_done else ("⚠️" if report.progress_pct > 0 else "❌")
+        icon = _result_icon(report)
         print(f"{icon} Final: {report.summary()} ({elapsed:.0f}ms)")
         print(f"   Screenshots: {screenshot_dir}")
 

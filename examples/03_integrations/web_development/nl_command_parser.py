@@ -90,6 +90,18 @@ class NLCommandParser:
     RESTART_PATTERNS = [
         "restartuj", "zrestartuj", "uruchom ponownie", "reboot", "reload"
     ]
+
+    INTENT_PATTERNS = (
+        ("deploy", DEPLOY_PATTERNS),
+        ("configure", CONFIG_PATTERNS),
+        ("scale", SCALE_PATTERNS),
+        ("status", STATUS_PATTERNS),
+        ("logs", LOG_PATTERNS),
+        ("test", TEST_PATTERNS),
+        ("monitor", MONITOR_PATTERNS),
+        ("restart", RESTART_PATTERNS),
+        ("stop", STOP_PATTERNS),
+    )
     
     # Service type detection
     SERVICE_KEYWORDS = {
@@ -124,42 +136,9 @@ class NLCommandParser:
     
     def _detect_intent(self, text: str) -> str:
         """Detect command intent."""
-        for pattern in self.DEPLOY_PATTERNS:
-            if pattern in text:
-                return "deploy"
-        
-        for pattern in self.CONFIG_PATTERNS:
-            if pattern in text:
-                return "configure"
-        
-        for pattern in self.SCALE_PATTERNS:
-            if pattern in text:
-                return "scale"
-        
-        for pattern in self.STATUS_PATTERNS:
-            if pattern in text:
-                return "status"
-        
-        for pattern in self.LOG_PATTERNS:
-            if pattern in text:
-                return "logs"
-        
-        for pattern in self.TEST_PATTERNS:
-            if pattern in text:
-                return "test"
-        
-        for pattern in self.MONITOR_PATTERNS:
-            if pattern in text:
-                return "monitor"
-        
-        for pattern in self.RESTART_PATTERNS:
-            if pattern in text:
-                return "restart"
-        
-        for pattern in self.STOP_PATTERNS:
-            if pattern in text:
-                return "stop"
-        
+        for intent, patterns in self.INTENT_PATTERNS:
+            if any(pattern in text for pattern in patterns):
+                return intent
         return "unknown"
     
     def _detect_service_type(self, text: str) -> Optional[ServiceType]:

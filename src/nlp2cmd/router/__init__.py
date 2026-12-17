@@ -131,52 +131,71 @@ class DecisionRouter:
 
     def _load_config_from_data(self) -> None:
         """Load router configuration from data/router_config.json (optional)."""
-
-        def _candidate_paths() -> list[Path]:
-            # 1) CWD-based (common during dev)
-            yield Path("data") / "router_config.json"
-            yield Path("./data") / "router_config.json"
-
-            # 2) Repo-based (when imported as a module)
-            try:
-                repo_root = Path(__file__).resolve().parents[4]
-                yield repo_root / "data" / "router_config.json"
-            except Exception:
-                return
-
-        cfg_path: Optional[Path] = None
-        for p in _candidate_paths():
-            try:
-                if p.exists() and p.is_file():
-                    cfg_path = p
-                    break
-            except Exception:
-                continue
-
+        cfg_path = self._find_router_config_path()
         if not cfg_path:
             return
 
+        raw = self._read_router_config(cfg_path)
+        if raw is None:
+            return
+
+        self._apply_router_config(raw)
+
+    def _find_router_config_path(self) -> Optional[Path]:
+        for candidate in self._router_config_candidate_paths():
+            try:
+                if candidate.exists() and candidate.is_file():
+                    return candidate
+            except Exception:
+                continue
+        return None
+
+    def _router_config_candidate_paths(self) -> list[Path]:
+        candidates = [
+            Path("data") / "router_config.json",
+            Path("./data") / "router_config.json",
+        ]
+        try:
+            repo_root = Path(__file__).resolve().parents[4]
+            candidates.append(repo_root / "data" / "router_config.json")
+        except Exception:
+            pass
+        return candidates
+
+    def _read_router_config(self, cfg_path: Path) -> Optional[dict[str, Any]]:
         try:
             raw = json.loads(cfg_path.read_text(encoding="utf-8"))
         except Exception:
-            return
-
+            return None
         if not isinstance(raw, dict):
-            return
+            return None
+        return raw
 
-        # Update config lists/thresholds (keep defaults if invalid)
-        if isinstance(raw.get("simple_intents"), list):
-            self.config.simple_intents = [str(x) for x in raw["simple_intents"] if isinstance(x, str) and x.strip()]
+    def _apply_router_config(self, raw: dict[str, Any]) -> None:
+        self._apply_router_config_lists(raw)
+        self._apply_router_config_thresholds(raw)
+        self._apply_router_config_intent_map(raw)
 
-        if isinstance(raw.get("complex_intents"), list):
-            self.config.complex_intents = [str(x) for x in raw["complex_intents"] if isinstance(x, str) and x.strip()]
+    def _apply_router_config_lists(self, raw: dict[str, Any]) -> None:
+        simple = self._sanitize_config_list(raw.get("simple_intents"))
+        if simple is not None:
+            self.config.simple_intents = simple
+        complex_ints = self._sanitize_config_list(raw.get("complex_intents"))
+        if complex_ints is not None:
+            self.config.complex_intents = complex_ints
+        multi_step = self._sanitize_config_list(raw.get("multi_step_keywords"))
+        if multi_step is not None:
+            self.config.multi_step_keywords = multi_step
+        complex_kw = self._sanitize_config_list(raw.get("complex_keywords"))
+        if complex_kw is not None:
+            self.config.complex_keywords = complex_kw
 
-        if isinstance(raw.get("multi_step_keywords"), list):
-            self.config.multi_step_keywords = [str(x) for x in raw["multi_step_keywords"] if isinstance(x, str) and x.strip()]
+    def _sanitize_config_list(self, value: Any) -> Optional[list[str]]:
+        if not isinstance(value, list):
+            return None
+        return [str(x) for x in value if isinstance(x, str) and x.strip()]
 
-        if isinstance(raw.get("complex_keywords"), list):
-            self.config.complex_keywords = [str(x) for x in raw["complex_keywords"] if isinstance(x, str) and x.strip()]
-
+    def _apply_router_config_thresholds(self, raw: dict[str, Any]) -> None:
         et = raw.get("entity_threshold")
         if isinstance(et, int) and et > 0:
             self.config.entity_threshold = et
@@ -185,13 +204,19 @@ class DecisionRouter:
         if isinstance(ct, (int, float)) and 0.0 <= float(ct) <= 1.0:
             self.config.confidence_threshold = float(ct)
 
-        # Intent → action mapping
+    def _apply_router_config_intent_map(self, raw: dict[str, Any]) -> None:
         intent_map = raw.get("intent_action_map")
-        if isinstance(intent_map, dict):
-            for k, v in intent_map.items():
-                if isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip():
-                    self._intent_action_map[k.strip()] = v.strip()
-    
+        if not isinstance(intent_map, dict):
+            return
+        for key, value in intent_map.items():
+            if (
+                isinstance(key, str)
+                and key.strip()
+                and isinstance(value, str)
+                and value.strip()
+            ):
+                self._intent_action_map[key.strip()] = value.strip()
+
     def route(
         self,
         intent: str,

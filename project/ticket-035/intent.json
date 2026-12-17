@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-035",
+  "summary": "Reduce LLMValidator._build_dynamic_hints complexity with characterization tests",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-035/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/llm/validator.py",
+    "tests/unit/test_llm_validator_hints.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "065ae2998df978974c50f60bb5408c448c3ec8a5",
+    "targetBranch": "main",
+    "outcome": "LLMValidator._build_dynamic_hints drops from cyclomatic complexity 38 to 6 by extracting error, line-count, domain, command-type and keyword-overlap hint helpers with unchanged text and ordering, pinned by 21 characterization tests.",
+    "nonGoals": [
+      "No behavior change in dynamic hint text, ordering or classification logic.",
+      "No new runtime dependency.",
+      "No changes to deterministic pre-check, LLM prompting or verdict parsing."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep _build_dynamic_hints as the ordered orchestrator and extract focused hint builders for errors, domains, each command type and keyword overlap.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/llm/validator.py",
+            "tests/unit/test_llm_validator_hints.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit; the characterization tests also pass on the previous implementation."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_llm_validator_hints.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-035/README.md"
+      }
+    ]
+  }
+}
