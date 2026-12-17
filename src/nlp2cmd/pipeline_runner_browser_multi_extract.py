@@ -198,7 +198,7 @@ class BrowserMultiExtractMixin:
                 _debug("extract_company_websites_deep: finding company links")
                 company_links: list[dict[str, str]] = []
                 try:
-                    from state.urllib.parse import urljoin
+                    from urllib.parse import urljoin
                 except Exception:
                     urljoin = None
 
@@ -261,7 +261,7 @@ class BrowserMultiExtractMixin:
 
                             # Make URL absolute
                             if not href.startswith("http"):
-                                from state.urllib.parse import urljoin
+                                from urllib.parse import urljoin
                                 href = urljoin(base_url, href)
 
                             key = href.lower()
@@ -397,7 +397,7 @@ class BrowserMultiExtractMixin:
                         if not href:
                             continue
                         if not href.startswith("http"):
-                            from state.urllib.parse import urljoin
+                            from urllib.parse import urljoin
                             href = urljoin(base_url, href)
                         profile_fallback.append({"name": name, "oferteo_url": href, "website": ""})
                     except Exception:
@@ -424,7 +424,7 @@ class BrowserMultiExtractMixin:
 
                         # Make URL absolute
                         if not href.startswith("http"):
-                            from state.urllib.parse import urljoin
+                            from urllib.parse import urljoin
                             href = urljoin(base_url, href)
 
                         _debug(f"Processing {idx}/{min(len(company_links), max_profiles_to_check)}: {name}")
@@ -497,7 +497,7 @@ class BrowserMultiExtractMixin:
 
                             # Decode oferteo redirect links if present
                             try:
-                                from state.urllib.parse import parse_qs, unquote, urlparse
+                                from urllib.parse import parse_qs, unquote
 
                                 parsed = urlparse(raw_ext)
                                 if "oferteo.pl" in (parsed.netloc or ""):
