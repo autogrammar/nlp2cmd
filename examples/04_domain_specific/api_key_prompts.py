@@ -233,6 +233,23 @@ PROVIDER_PROMPTS = {
 }
 
 
+EXPECTED_ACTION_CHECKS = (
+    ("expects_create", "click", "Expected 'click' action for create-key flow"),
+    ("expects_save", "save_env", "Expected 'save_env' action"),
+    ("expects_firefox", "open_firefox_tab", "Expected 'open_firefox_tab' action"),
+)
+
+
+def _prompt_errors(example: PromptExample, plan, actions: list[str]) -> list[str]:
+    errors = []
+    for flag, action, message in EXPECTED_ACTION_CHECKS:
+        if getattr(example, flag) and action not in actions:
+            errors.append(message)
+    if plan.source == "heuristic":
+        errors.append(f"Plan fell to heuristic (service '{example.provider}' not resolved)")
+    return errors
+
+
 def test_prompt(example: PromptExample, verbose: bool = True) -> dict:
     """Test a single prompt against ActionPlanner (dry-run, no browser)."""
     from nlp2cmd.automation.action_planner import ActionPlanner
@@ -252,21 +269,7 @@ def test_prompt(example: PromptExample, verbose: bool = True) -> dict:
     }
 
     # Validate expectations
-    errors = []
-
-    if example.expects_create:
-        if "click" not in actions:
-            errors.append("Expected 'click' action for create-key flow")
-    if example.expects_save:
-        if "save_env" not in actions:
-            errors.append("Expected 'save_env' action")
-    if example.expects_firefox:
-        if "open_firefox_tab" not in actions:
-            errors.append("Expected 'open_firefox_tab' action")
-
-    # Check that service was resolved
-    if plan.source == "heuristic":
-        errors.append(f"Plan fell to heuristic (service '{example.provider}' not resolved)")
+    errors = _prompt_errors(example, plan, actions)
 
     result["errors"] = errors
     result["passed"] = len(errors) == 0
