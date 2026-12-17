@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-031",
+  "summary": "Reduce TemplateGenerator._prepare_sql_entities complexity with characterization tests",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-031/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/generation/template_generator.py",
+    "tests/unit/test_template_sql_entities.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "ce23be0bb8cec795f706417b104c418fd3ed22c5",
+    "targetBranch": "main",
+    "outcome": "TemplateGenerator._prepare_sql_entities drops from cyclomatic complexity 34 to 3 by extracting column normalization, alias promotion, WHERE/ORDER/LIMIT clause builders and SELECT aggregation helpers with unchanged behavior, pinned by 35 characterization cases.",
+    "nonGoals": [
+      "No behavior change in SQL template generation or entity normalization.",
+      "No new runtime dependency.",
+      "No changes to SQL execution, validators or non-SQL entity preparation."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep _prepare_sql_entities as the copy/alias/orchestration entry point and extract focused private helpers for column normalization, WHERE/ORDER/LIMIT clauses and SELECT aggregation.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/generation/template_generator.py",
+            "tests/unit/test_template_sql_entities.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit; the characterization tests also pass on the previous implementation."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_template_sql_entities.py",
+          "python3 -m pytest -q tests/unit/test_template_sql_entities.py tests/iterative/test_sql_templates.py tests/iterative/test_template_customization.py tests/unit/test_refactored_methods.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-031/README.md"
+      }
+    ]
+  }
+}
