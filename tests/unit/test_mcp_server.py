@@ -78,3 +78,43 @@ def test_stdio_tools_call_analyze() -> None:
     payload = json.loads(text)
     assert payload["ok"] is True
     assert payload["intent_ir"]
+
+
+def test_mcp_tools_declare_read_only_annotations() -> None:
+    from nlp2cmd.mcp.tools import MCP_TOOLS
+
+    assert MCP_TOOLS
+    for tool in MCP_TOOLS:
+        assert tool["annotations"] == {"readOnlyHint": True, "destructiveHint": False}, tool["name"]
+
+
+def test_mcp_tools_fit_apifit_read_only_contract() -> None:
+    apifit = pytest.importorskip("apifit")
+    from nlp2cmd.mcp.tools import MCP_TOOLS
+
+    source = {"tools": MCP_TOOLS}
+    plan = apifit.fit(
+        source,
+        source,
+        "nlp2cmd_analyze",
+        {"query": "show dns for example.org"},
+        via="mcp",
+    )
+    assert plan["schema"] == "apifit/fit/v1"
+    assert plan["source"] == "nlp2cmd_analyze"
+    assert plan["target"] == "nlp2cmd_analyze"
+    assert plan["via"] == "mcp"
+    assert plan["executed"] is False
+    assert plan["request"]["method"] == "tools/call"
+    assert plan["request"]["params"] == {
+        "name": "nlp2cmd_analyze",
+        "arguments": {"query": "show dns for example.org"},
+    }
+    with pytest.raises(apifit.Incompatible, match="undeclared_field"):
+        apifit.fit(
+            source,
+            source,
+            "nlp2cmd_analyze",
+            {"query": "show dns for example.org", "unknown": True},
+            via="mcp",
+        )

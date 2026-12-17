@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-025",
+  "summary": "Declare read-only MCP tool annotations for ApiFit compatibility",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-025/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/mcp/tools.py",
+    "tests/unit/test_mcp_server.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "e1d22f09bd1afc7cf90066acc451114cb029f68a",
+    "targetBranch": "main",
+    "outcome": "All five nlp2cmd MCP tools declare read-only annotations compatible with ApiFit fit(..., via=\"mcp\"), covered by unit tests.",
+    "nonGoals": [
+      "No handler behavior change.",
+      "No runtime apifit dependency.",
+      "No URTLog provider registration or cotutorial change."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add annotations {readOnlyHint: true, destructiveHint: false} to each MCP_TOOLS entry so ApiFit read-only contract matching accepts the tools, and cover both declarations and apifit.fit behavior in unit tests.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/mcp/tools.py",
+            "tests/unit/test_mcp_server.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit; MCP tool schemas return to without annotations while handler behavior is unchanged."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_mcp_server.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-025/README.md"
+      }
+    ]
+  }
+}

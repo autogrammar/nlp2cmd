@@ -13,6 +13,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "Analyze natural-language query via nlp2cmd-intent (IntentIR). "
             "Returns intent, target_kind, confidence, optional execution plan."
         ),
+        "annotations": {"readOnlyHint": True, "destructiveHint": False},
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -32,6 +33,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "Full nlp2dsl integration pipeline: IntentIR → ExecutionPlanIR → Propact markdown. "
             "Requires NLP2CMD_INTEGRATION=1 and integration packages."
         ),
+        "annotations": {"readOnlyHint": True, "destructiveHint": False},
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -46,6 +48,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "Resolve NL to URI: SystemMap (env2llm) when map provided, else nlp2uri desktop "
             "(open app, screenshot, terminal). Requires nlp2uri for URI output."
         ),
+        "annotations": {"readOnlyHint": True, "destructiveHint": False},
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -62,6 +65,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "nlp2cmd_uri_plan",
         "description": "Desktop NL → abstract URI + OS action plan (nlp2uri). Requires nlp2uri installed.",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False},
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -74,6 +78,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "nlp2cmd_list_system_uris",
         "description": "List canonical URIs from env2llm SystemMapIR. Requires nlp2uri[envmap].",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False},
         "inputSchema": {
             "type": "object",
             "properties": {
