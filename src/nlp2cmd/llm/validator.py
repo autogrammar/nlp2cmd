@@ -470,36 +470,45 @@ class LLMValidator:
         out = output or ""
         out_lower = out.lower()
         q_lower = (query or "").lower()
-
-        hints: list[str] = []
-
-        # --- High-signal error indicators present in output ---
-        present_errors = [e for e in self._ERROR_INDICATORS if e in out_lower]
-        if present_errors:
-            hints.append(
-                "Error indicators detected in output: " + ", ".join(sorted(set(present_errors))[:6])
-            )
-        else:
-            hints.append("No common error indicators detected in output.")
-
-        # --- Rough output shape ---
-        lines = [l for l in out.splitlines() if l.strip()]
-        hints.append(f"Non-empty output lines: {len(lines)}")
-
-        # --- Pipe-aware command detection ---
         cmd_lower = cmd.lower()
         cmd_bases = self._pipe_cmd_bases(cmd_lower)
-        hints.append(f"Commands in pipeline: {', '.join(cmd_bases)}")
-
-        def _contains_any(*needles: str) -> bool:
-            return any(n in out_lower for n in needles)
-
-        # --- IP address detection ---
         ip_addrs = self._IP_RE.findall(out)
+
+        hints: list[str] = []
+        hints.append(self._build_error_hint(out_lower))
+        hints.append(
+            f"Non-empty output lines: {self._count_non_empty_lines(out)}"
+        )
+        hints.append(f"Commands in pipeline: {', '.join(cmd_bases)}")
         if ip_addrs:
             hints.append(f"IP addresses detected in output: {len(ip_addrs)}")
+        hints.extend(self._hint_domains(q_lower, cmd_bases))
+        hints.extend(
+            self._hint_command_types(
+                q_lower, cmd_lower, cmd_bases, out_lower, ip_addrs
+            )
+        )
+        hints.extend(self._hint_keyword_overlap(q_lower, out_lower))
+        return "\n".join(f"- {h}" for h in hints)
 
-        # --- Query-command domain context ---
+    def _build_error_hint(self, out_lower: str) -> str:
+        present_errors = [e for e in self._ERROR_INDICATORS if e in out_lower]
+        if present_errors:
+            return (
+                "Error indicators detected in output: "
+                + ", ".join(sorted(set(present_errors))[:6])
+            )
+        return "No common error indicators detected in output."
+
+    def _count_non_empty_lines(self, output: str) -> int:
+        return len([line for line in output.splitlines() if line.strip()])
+
+    @staticmethod
+    def _contains_any(output_lower: str, *needles: str) -> bool:
+        return any(needle in output_lower for needle in needles)
+
+    def _hint_domains(self, q_lower: str, cmd_bases: list[str]) -> list[str]:
+        hints: list[str] = []
         q_domains = self._query_domain(q_lower)
         c_domains = self._cmd_domains(cmd_bases)
         if q_domains:
@@ -508,76 +517,130 @@ class LLMValidator:
             if q_domains & c_domains:
                 hints.append("Query domain MATCHES command domain.")
             else:
-                hints.append(f"Query domain ({', '.join(q_domains)}) does NOT match command domain ({', '.join(c_domains)}).")
-
-        # --- Command-type specific signals (pipe-aware) ---
-
-        # ping
-        if "ping" in cmd_bases:
-            ping_ok = _contains_any("bytes from", "icmp_seq=", "ttl=", "packets transmitted")
-            hints.append(
-                "Command type: ping. Success signals: bytes from / icmp_seq / ttl / packets transmitted. "
-                + ("Detected." if ping_ok else "Not detected.")
-            )
-
-        # nmap
-        if "nmap" in cmd_bases:
-            nmap_ok = _contains_any("/tcp", "open", "service info", "nmap scan report")
-            camera_kw = _contains_any("rtsp", "webcam", "camera", "hikvision", "axis", "foscam", "onvif", "dcs")
-            is_piped = len(cmd_bases) > 1
-            hints.append(
-                "Command type: nmap"
-                + (" (piped — output may be filtered)" if is_piped else "")
-                + ". Success signals: Nmap scan report / open ports / service info. "
-                + ("Detected." if nmap_ok else "Not detected.")
-            )
-            if is_piped and ip_addrs:
                 hints.append(
-                    f"Piped nmap produced {len(ip_addrs)} IP addresses — these are discovered hosts."
+                    f"Query domain ({', '.join(q_domains)}) does NOT match command domain ({', '.join(c_domains)})."
                 )
-            if "camera" in q_lower or "kamera" in q_lower or "kamery" in q_lower:
-                hints.append(
-                    "Query looks like camera scan. Relevant signals: rtsp/webcam/camera vendor keywords and port 554. "
-                    + ("Detected in output." if camera_kw else "Not detected in output.")
-                )
+        return hints
 
-        # find
-        if "find" in cmd_bases or "locate" in cmd_bases:
+    def _hint_command_types(
+        self,
+        q_lower: str,
+        cmd_lower: str,
+        cmd_bases: list[str],
+        out_lower: str,
+        ip_addrs: list[str],
+    ) -> list[str]:
+        hints: list[str] = []
+        hints.extend(self._hint_ping(cmd_bases, out_lower))
+        hints.extend(self._hint_nmap(cmd_bases, out_lower, q_lower, ip_addrs))
+        hints.extend(self._hint_find(cmd_bases, cmd_lower))
+        hints.extend(self._hint_ls(cmd_bases))
+        hints.extend(self._hint_df_du(cmd_bases))
+        hints.extend(self._hint_ps(cmd_bases))
+        hints.extend(self._hint_curl(cmd_bases))
+        return hints
+
+    def _hint_ping(self, cmd_bases: list[str], out_lower: str) -> list[str]:
+        if "ping" not in cmd_bases:
+            return []
+        ping_ok = self._contains_any(
+            out_lower, "bytes from", "icmp_seq=", "ttl=", "packets transmitted"
+        )
+        return [
+            "Command type: ping. Success signals: bytes from / icmp_seq / ttl / packets transmitted. "
+            + ("Detected." if ping_ok else "Not detected.")
+        ]
+
+    def _hint_nmap(
+        self,
+        cmd_bases: list[str],
+        out_lower: str,
+        q_lower: str,
+        ip_addrs: list[str],
+    ) -> list[str]:
+        if "nmap" not in cmd_bases:
+            return []
+        nmap_ok = self._contains_any(
+            out_lower, "/tcp", "open", "service info", "nmap scan report"
+        )
+        camera_kw = self._contains_any(
+            out_lower, "rtsp", "webcam", "camera", "hikvision", "axis",
+            "foscam", "onvif", "dcs",
+        )
+        is_piped = len(cmd_bases) > 1
+        hints = [
+            "Command type: nmap"
+            + (" (piped — output may be filtered)" if is_piped else "")
+            + ". Success signals: Nmap scan report / open ports / service info. "
+            + ("Detected." if nmap_ok else "Not detected.")
+        ]
+        if is_piped and ip_addrs:
             hints.append(
-                "Command type: find. Each output line is typically a matching file path; listed paths imply a match."
+                f"Piped nmap produced {len(ip_addrs)} IP addresses — these are discovered hosts."
             )
-            if "-size" in cmd_lower:
-                hints.append(
-                    "find uses -size filter; paths listed should be treated as matching the size criteria."
-                )
+        if self._query_mentions_camera(q_lower):
+            hints.append(
+                "Query looks like camera scan. Relevant signals: rtsp/webcam/camera vendor keywords and port 554. "
+                + ("Detected in output." if camera_kw else "Not detected in output.")
+            )
+        return hints
 
-        # ls
-        if "ls" in cmd_bases:
-            hints.append("Command type: ls. Output usually lists files/dirs; that typically satisfies 'list files'.")
+    @staticmethod
+    def _query_mentions_camera(q_lower: str) -> bool:
+        return "camera" in q_lower or "kamera" in q_lower or "kamery" in q_lower
 
-        # df/du
+    def _hint_find(self, cmd_bases: list[str], cmd_lower: str) -> list[str]:
+        if "find" not in cmd_bases and "locate" not in cmd_bases:
+            return []
+        hints = [
+            "Command type: find. Each output line is typically a matching file path; listed paths imply a match."
+        ]
+        if "-size" in cmd_lower:
+            hints.append(
+                "find uses -size filter; paths listed should be treated as matching the size criteria."
+            )
+        return hints
+
+    def _hint_ls(self, cmd_bases: list[str]) -> list[str]:
+        if "ls" not in cmd_bases:
+            return []
+        return [
+            "Command type: ls. Output usually lists files/dirs; that typically satisfies 'list files'."
+        ]
+
+    def _hint_df_du(self, cmd_bases: list[str]) -> list[str]:
         if {"df", "du"} & set(cmd_bases):
-            hints.append("Command type: df/du. Output is disk usage/size table; satisfies 'disk usage' queries.")
+            return [
+                "Command type: df/du. Output is disk usage/size table; satisfies 'disk usage' queries."
+            ]
+        return []
 
-        # ps
-        if "ps" in cmd_bases:
-            hints.append("Command type: ps. Output is process list; satisfies 'show processes' queries.")
+    def _hint_ps(self, cmd_bases: list[str]) -> list[str]:
+        if "ps" not in cmd_bases:
+            return []
+        return [
+            "Command type: ps. Output is process list; satisfies 'show processes' queries."
+        ]
 
-        # curl
-        if "curl" in cmd_bases:
-            hints.append("Command type: curl. Success is indicated by HTTP response content; failures include timeout/refused.")
+    def _hint_curl(self, cmd_bases: list[str]) -> list[str]:
+        if "curl" not in cmd_bases:
+            return []
+        return [
+            "Command type: curl. Success is indicated by HTTP response content; failures include timeout/refused."
+        ]
 
-        # --- Minimal keyword overlap hint ---
-        overlap_terms = []
-        for w in re.findall(r"[a-zA-Z]{3,}", q_lower):
-            if w in out_lower and w not in overlap_terms:
-                overlap_terms.append(w)
+    def _hint_keyword_overlap(
+        self, q_lower: str, out_lower: str
+    ) -> list[str]:
+        overlap_terms: list[str] = []
+        for word in re.findall(r"[a-zA-Z]{3,}", q_lower):
+            if word in out_lower and word not in overlap_terms:
+                overlap_terms.append(word)
             if len(overlap_terms) >= 6:
                 break
         if overlap_terms:
-            hints.append("Query terms seen in output: " + ", ".join(overlap_terms))
-
-        return "\n".join(f"- {h}" for h in hints)
+            return ["Query terms seen in output: " + ", ".join(overlap_terms)]
+        return []
 
     def _sanity_check_verdict(
         self, verdict: ValidationVerdict, output: str,
