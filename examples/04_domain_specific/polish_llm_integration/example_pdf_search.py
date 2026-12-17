@@ -283,29 +283,28 @@ def test_pdf_search_queries():
 
 class MockPolishPDFSearchLLM:
     """Mock implementation dla demonstracji bez prawdziwego LLM."""
-    
+
+    COMMAND_RULES = (
+        (("wszystkie", "wszystkich"), lambda self, q: "find . -name '*.pdf'"),
+        (("megabajt", "mb", "rozmiar"), lambda self, q: self._get_size_command(q)),
+        (("30", "miesiąc", "miesiąca", "miesiącu", "bieżącym"), lambda self, q: "find . -name '*.pdf' -mtime -30"),
+        (("dni", "ostatnich"), lambda self, q: "find . -name '*.pdf' -mtime -7"),
+        (("faktura",), lambda self, q: "find . -name '*faktura*.pdf'"),
+        (("posortuj", "sortuj"), lambda self, q: self._get_sort_command(q)),
+        (("10", "największych"), lambda self, q: "find . -name '*.pdf' -exec ls -s {} \\; | sort -nr | head -10"),
+        (("starsze", "rok"), lambda self, q: "find . -name '*.pdf' -mtime +365"),
+        (("/home/user",), lambda self, q: "find /home/user/Documents -name '*.pdf'"),
+        (("liczbę", "policz"), lambda self, q: "find . -name '*.pdf' | wc -l"),
+    )
+
     def __init__(self):
         print("🤖 Używam mock implementacji")
-    
+
     def _get_command_for_query(self, query_lower: str) -> str:
         """Get find command based on query patterns."""
-        pattern_map = [
-            (lambda q: "wszystkie" in q or "wszystkich" in q, lambda: "find . -name '*.pdf'"),
-            (lambda q: "megabajt" in q or "mb" in q or "rozmiar" in q, lambda: self._get_size_command(query_lower)),
-            (lambda q: "30" in q or "miesiąc" in q or "miesiąca" in q or "miesiącu" in q or "bieżącym" in q, lambda: "find . -name '*.pdf' -mtime -30"),
-            (lambda q: "dni" in q or "ostatnich" in q, lambda: "find . -name '*.pdf' -mtime -7"),
-            (lambda q: "faktura" in q, lambda: "find . -name '*faktura*.pdf'"),
-            (lambda q: "posortuj" in q or "sortuj" in q, lambda: self._get_sort_command(query_lower)),
-            (lambda q: "10" in q or "największych" in q, lambda: "find . -name '*.pdf' -exec ls -s {} \\; | sort -nr | head -10"),
-            (lambda q: "starsze" in q or "rok" in q, lambda: "find . -name '*.pdf' -mtime +365"),
-            (lambda q: "/home/user" in q, lambda: "find /home/user/Documents -name '*.pdf'"),
-            (lambda q: "liczbę" in q or "policz" in q, lambda: "find . -name '*.pdf' | wc -l"),
-        ]
-        
-        for condition, command in pattern_map:
-            if condition(query_lower):
-                return command()
-        
+        for keywords, command in self.COMMAND_RULES:
+            if any(keyword in query_lower for keyword in keywords):
+                return command(self, query_lower)
         return "find . -name '*.pdf'"
     
     def _get_size_command(self, query_lower: str) -> str:
