@@ -42,7 +42,10 @@
           "packages/**",
           "test/**",
           "tests/**",
-          "docker/novnc/demos/**"
+          "docker/novnc/demos/**",
+          "examples/**",
+          "benchmarks/**",
+          "tools/**"
         ]
       },
       "governance": {
@@ -85,8 +88,7 @@
           "compose*.yaml",
           "compose*.y*ml",
           "docker-compose*.y*ml",
-          "docker-compose*.yml",
-          "examples/04_domain_specific/__init__.py"
+          "docker-compose*.yml"
         ]
       },
       "infrastructure": {
