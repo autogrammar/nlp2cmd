@@ -789,18 +789,36 @@ def analyze_env(ctx, output: Optional[str]):
 # ---------------------------------------------------------------------------
 # CLI entry point
 # ---------------------------------------------------------------------------
+def _root_version_requested(args: list[str]) -> bool:
+    """Return True when a root-level ``-v``/``--version`` flag precedes any operand."""
+    takes_value = {
+        name
+        for param in main.params
+        if isinstance(param, click.Option) and not param.is_flag and not param.count
+        for name in param.opts
+    }
+    skip_value = False
+    for arg in args:
+        if skip_value:
+            skip_value = False
+            continue
+        if arg in ("-v", "--version"):
+            return True
+        if arg == "--" or not arg.startswith("-"):
+            return False
+        skip_value = arg in takes_value
+    return False
+
+
 def cli_entry_point():
     """Entry point that handles natural language queries before Click."""
-    try:
-        from nlp2cmd.autoupdate import check_for_updates
-        check_for_updates("nlp2cmd")
-    except Exception:
-        pass
-
-    import sys
-    
-    # Get command line arguments
-    args = sys.argv[1:]  # Skip the script name
+    args = sys.argv[1:]
+    if not _root_version_requested(args):
+        try:
+            from nlp2cmd.autoupdate import check_for_updates
+            check_for_updates("nlp2cmd")
+        except Exception:
+            pass
     
     # Lazily register subcommands depending on argv
     _register_subcommands_for_args(args)

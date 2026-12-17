@@ -95,3 +95,41 @@ def test_click_version_exits_without_required_operands(monkeypatch):
     result = CliRunner().invoke(main, ["--version"], prog_name="app2schema")
     assert result.exit_code == 0
     assert result.output == "app2schema provenance\n"
+
+
+@pytest.mark.parametrize("flag", ["--version", "-v"])
+def test_root_version_skips_autoupdate(monkeypatch, capsys, flag):
+    import sys
+
+    from nlp2cmd import autoupdate
+    from nlp2cmd.cli.main import cli_entry_point
+
+    def unexpected_update(*args, **kwargs):
+        pytest.fail("The version flag invoked the updater")
+
+    monkeypatch.setattr(autoupdate, "check_for_updates", unexpected_update)
+    monkeypatch.setattr(version_probe, "version_report", lambda name: name + " provenance")
+    monkeypatch.setattr(sys, "argv", ["nlp2cmd", flag])
+    with pytest.raises(SystemExit) as exc:
+        cli_entry_point()
+    assert exc.value.code == 0
+    assert capsys.readouterr().out == "nlp2cmd provenance\n"
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (["--version"], True),
+        (["-v"], True),
+        (["--dsl", "shell", "--version"], True),
+        (["--dsl=shell", "-v"], True),
+        (["--", "--version"], False),
+        (["examples", "-v"], False),
+        (["list files", "--version"], False),
+        ([], False),
+    ],
+)
+def test_root_version_detection(args, expected):
+    from nlp2cmd.cli.main import _root_version_requested
+
+    assert _root_version_requested(args) is expected
