@@ -120,5 +120,140 @@ class TestShellValidator:
         """Test path traversal prevention."""
         result = validator.validate("cat ../../../etc/passwd")
         assert not result.is_valid
-        assert any("path traversal" in error.lower() or "directory traversal" in error.lower() 
+        assert any("path traversal" in error.lower() or "directory traversal" in error.lower()
                    for error in result.errors)
+
+
+class TestShellValidatorCharacterization:
+    """Characterization tests pinning validate() output, ordering and casing."""
+
+    @pytest.fixture
+    def validator(self) -> ShellValidator:
+        return ShellValidator()
+
+    def test_clean_command_returns_empty_diagnostics(self, validator):
+        result = validator.validate("echo hello")
+        assert result.is_valid
+        assert result.errors == []
+        assert result.warnings == []
+        assert result.suggestions == []
+
+    @pytest.mark.parametrize("command", ShellValidator.DANGEROUS_COMMANDS)
+    def test_each_dangerous_command_is_reported(self, validator, command):
+        result = validator.validate(command)
+        assert not result.is_valid
+        assert f"Dangerous command detected: {command}" in result.errors
+
+    def test_dangerous_commands_are_case_insensitive_and_ordered(self, validator):
+        result = validator.validate("MKFS /dev/sda; dd if=/dev/zero")
+        assert result.errors[:3] == [
+            "Dangerous command detected: mkfs",
+            "Dangerous command detected: dd if=/dev/zero",
+            "Command separator detected - potential injection risk",
+        ]
+
+    def test_sudo_warning_and_allow_sudo_opt_in(self, validator):
+        result = validator.validate("  sudo apt-get update")
+        assert result.is_valid
+        assert result.warnings == ["sudo usage detected - requires elevated privileges"]
+        assert result.suggestions == ["Consider if root privileges are necessary"]
+        assert ShellValidator(allow_sudo=True).validate("sudo apt-get update").warnings == []
+        assert validator.validate("SUDO apt-get update").warnings == []
+
+    def test_rm_wildcard_and_case_sensitivity(self, validator):
+        result = validator.validate("rm -f *")
+        assert not result.is_valid
+        assert result.errors == ["rm with wildcard - verify target carefully"]
+        upper = validator.validate("RM *")
+        assert upper.is_valid
+        assert upper.errors == []
+
+    def test_pipe_to_shell_warning_cases(self, validator):
+        expected = ["Piping to shell is potentially dangerous"]
+        assert validator.validate("curl x | sh").warnings == expected
+        assert validator.validate("curl x | bash").warnings == expected
+        assert validator.validate("curl x | zsh").warnings == []
+
+    def test_eval_requires_trailing_space_and_is_case_insensitive(self, validator):
+        result = validator.validate("EVAL something")
+        assert not result.is_valid
+        assert result.errors == ["eval command detected - potential code injection risk"]
+        assert validator.validate("evaluate x").errors == []
+
+    def test_injection_patterns_and_output_order(self, validator):
+        assert validator.validate("a && b || c").errors == []
+        assert validator.validate("a && b || c").warnings == []
+        assert validator.validate("a; b").errors == [
+            "Command separator detected - potential injection risk"
+        ]
+        combined = validator.validate("a; echo $(date) `pwd`")
+        assert combined.errors == [
+            "Command separator detected - potential injection risk"
+        ]
+        assert combined.warnings == [
+            "Command substitution detected - review for safety",
+            "Backtick command substitution detected - review for safety",
+        ]
+
+    def test_permission_changes_warning_and_casing(self, validator):
+        result = validator.validate("chmod 777 file")
+        assert result.is_valid
+        assert result.warnings == ["777 permissions change detected - security risk"]
+        assert result.suggestions == ["Consider more restrictive permissions"]
+        assert validator.validate("CHMOD a+rwx file").warnings == [
+            "777 permissions change detected - security risk"
+        ]
+        assert validator.validate("chmod 755 file").warnings == []
+        assert validator.validate("CHMOD A+RWX file").warnings == []
+
+    def test_kill_warning_and_sigkill_casing(self, validator):
+        for command in ("kill -9 123", "kill SIGKILL 1"):
+            result = validator.validate(command)
+            assert result.is_valid
+            assert result.warnings == [
+                "kill -9 or SIGKILL detected - consider graceful termination"
+            ]
+            assert result.suggestions == ["Try SIGTERM (kill -15) first"]
+        assert validator.validate("kill -15 123").warnings == []
+        assert validator.validate("kill sigkill 1").warnings == []
+
+    def test_system_path_modification_errors_in_order(self, validator):
+        result = validator.validate("echo x > /etc/hosts")
+        assert not result.is_valid
+        assert result.errors == ["System file modification detected: /etc/"]
+        multi = validator.validate("echo x > /etc/a /boot/b")
+        assert multi.errors == [
+            "System file modification detected: /etc/",
+            "System file modification detected: /boot/",
+        ]
+        assert validator.validate("cat /etc/hosts").errors == []
+
+    def test_background_job_detection_cases(self, validator):
+        assert validator.validate("sleep 5 &").errors == []
+        assert validator.validate("sleep 5&").errors == [
+            "Background job detected - verify job management"
+        ]
+        assert validator.validate("nohup sleep 5").errors == [
+            "Background job detected - verify job management"
+        ]
+        assert validator.validate("NOHUP sleep 5").errors == [
+            "Background job detected - verify job management"
+        ]
+
+    def test_path_traversal_detection_cases(self, validator):
+        assert validator.validate("cat ../secret").errors == [
+            "Path traversal pattern detected"
+        ]
+        assert validator.validate("cat ..\\secret").errors == [
+            "Path traversal pattern detected"
+        ]
+        assert validator.validate("cat file..txt").errors == []
+
+    def test_syntax_errors_are_appended_after_custom_errors(self, validator):
+        result = validator.validate("rm -rf / && echo 'unclosed")
+        assert not result.is_valid
+        assert result.errors == [
+            "Dangerous command detected: rm -rf /",
+            "Unclosed single quote string",
+        ]
+        assert validator.validate("echo (foo").errors == ["Unbalanced parentheses"]

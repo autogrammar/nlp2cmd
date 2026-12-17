@@ -28,70 +28,23 @@ class ShellValidator(BaseValidator):
 
     def validate(self, content: str) -> ValidationResult:
         """Validate shell command."""
-        errors = []
-        warnings = []
-        suggestions = []
+        errors: list[str] = []
+        warnings: list[str] = []
+        suggestions: list[str] = []
 
         content_lower = content.lower()
+        self._check_dangerous_commands(content_lower, errors)
+        self._check_sudo(content, warnings, suggestions)
+        self._check_rm_wildcard(content, errors)
+        self._check_pipe_to_shell(content, warnings)
+        self._check_eval(content_lower, errors)
+        self._check_injection_patterns(content, errors, warnings)
+        self._check_permission_changes(content_lower, content, warnings, suggestions)
+        self._check_kill(content_lower, content, warnings, suggestions)
+        self._check_system_paths(content, errors)
+        self._check_background_job(content_lower, content, errors)
+        self._check_path_traversal(content, errors)
 
-        # Check for dangerous commands - mark as errors
-        for dangerous in self.DANGEROUS_COMMANDS:
-            if dangerous.lower() in content_lower:
-                errors.append(f"Dangerous command detected: {dangerous}")
-
-        # Check sudo usage
-        if content.strip().startswith("sudo") and not self.allow_sudo:
-            warnings.append("sudo usage detected - requires elevated privileges")
-            suggestions.append("Consider if root privileges are necessary")
-
-        # Check for rm with wildcards - mark as error for safety
-        if "rm " in content and "*" in content:
-            errors.append("rm with wildcard - verify target carefully")
-
-        # Check pipe to shell - warning only
-        if "| sh" in content or "| bash" in content:
-            warnings.append("Piping to shell is potentially dangerous")
-
-        # Check for eval command - error for security
-        if "eval " in content_lower:
-            errors.append("eval command detected - potential code injection risk")
-
-        # Check for command injection patterns
-        injection_patterns = ["&&", "||", ";", "$(", "`"]
-        for pattern in injection_patterns:
-            if pattern in content and not pattern in ["&&", "||"]:  # Allow logical operators in safe contexts
-                if pattern == ";":
-                    errors.append("Command separator detected - potential injection risk")
-                elif pattern == "$(":
-                    warnings.append("Command substitution detected - review for safety")
-                elif pattern == "`":
-                    warnings.append("Backtick command substitution detected - review for safety")
-
-        # Check for dangerous permission changes
-        if "chmod" in content_lower and ("777" in content or "a+rwx" in content):
-            warnings.append("777 permissions change detected - security risk")
-            suggestions.append("Consider more restrictive permissions")
-
-        # Check for process killing
-        if "kill" in content_lower and ("-9" in content or "SIGKILL" in content):
-            warnings.append("kill -9 or SIGKILL detected - consider graceful termination")
-            suggestions.append("Try SIGTERM (kill -15) first")
-
-        # Check for system file modification
-        system_paths = ["/etc/", "/boot/", "/sys/", "/proc/", "/dev/", "/root/", "/usr/bin/"]
-        for path in system_paths:
-            if path in content and (">>" in content or ">" in content):
-                errors.append(f"System file modification detected: {path}")
-
-        # Check for background job patterns
-        if "nohup" in content_lower or (content.endswith("&") and not content.endswith(" &")):
-            errors.append("Background job detected - verify job management")
-
-        # Check for path traversal
-        if "../" in content or "..\\" in content:
-            errors.append("Path traversal pattern detected")
-
-        # Syntax check
         syntax_result = SyntaxValidator().validate(content)
         errors.extend(syntax_result.errors)
         warnings.extend(syntax_result.warnings)
@@ -103,3 +56,78 @@ class ShellValidator(BaseValidator):
             suggestions=suggestions,
         )
 
+    def _check_dangerous_commands(self, content_lower: str, errors: list[str]) -> None:
+        for dangerous in self.DANGEROUS_COMMANDS:
+            if dangerous.lower() in content_lower:
+                errors.append(f"Dangerous command detected: {dangerous}")
+
+    def _check_sudo(
+        self, content: str, warnings: list[str], suggestions: list[str]
+    ) -> None:
+        if content.strip().startswith("sudo") and not self.allow_sudo:
+            warnings.append("sudo usage detected - requires elevated privileges")
+            suggestions.append("Consider if root privileges are necessary")
+
+    def _check_rm_wildcard(self, content: str, errors: list[str]) -> None:
+        if "rm " in content and "*" in content:
+            errors.append("rm with wildcard - verify target carefully")
+
+    def _check_pipe_to_shell(self, content: str, warnings: list[str]) -> None:
+        if "| sh" in content or "| bash" in content:
+            warnings.append("Piping to shell is potentially dangerous")
+
+    def _check_eval(self, content_lower: str, errors: list[str]) -> None:
+        if "eval " in content_lower:
+            errors.append("eval command detected - potential code injection risk")
+
+    def _check_injection_patterns(
+        self, content: str, errors: list[str], warnings: list[str]
+    ) -> None:
+        if ";" in content:
+            errors.append("Command separator detected - potential injection risk")
+        if "$(" in content:
+            warnings.append("Command substitution detected - review for safety")
+        if "`" in content:
+            warnings.append("Backtick command substitution detected - review for safety")
+
+    def _check_permission_changes(
+        self,
+        content_lower: str,
+        content: str,
+        warnings: list[str],
+        suggestions: list[str],
+    ) -> None:
+        if "chmod" in content_lower and ("777" in content or "a+rwx" in content):
+            warnings.append("777 permissions change detected - security risk")
+            suggestions.append("Consider more restrictive permissions")
+
+    def _check_kill(
+        self,
+        content_lower: str,
+        content: str,
+        warnings: list[str],
+        suggestions: list[str],
+    ) -> None:
+        if "kill" in content_lower and ("-9" in content or "SIGKILL" in content):
+            warnings.append("kill -9 or SIGKILL detected - consider graceful termination")
+            suggestions.append("Try SIGTERM (kill -15) first")
+
+    def _check_system_paths(self, content: str, errors: list[str]) -> None:
+        system_paths = [
+            "/etc/", "/boot/", "/sys/", "/proc/", "/dev/", "/root/", "/usr/bin/"
+        ]
+        for path in system_paths:
+            if path in content and (">>" in content or ">" in content):
+                errors.append(f"System file modification detected: {path}")
+
+    def _check_background_job(
+        self, content_lower: str, content: str, errors: list[str]
+    ) -> None:
+        if "nohup" in content_lower or (
+            content.endswith("&") and not content.endswith(" &")
+        ):
+            errors.append("Background job detected - verify job management")
+
+    def _check_path_traversal(self, content: str, errors: list[str]) -> None:
+        if "../" in content or "..\\" in content:
+            errors.append("Path traversal pattern detected")
