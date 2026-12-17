@@ -201,6 +201,7 @@ webops/
 !.aider.conf.yml
 !scripts/
 !scripts/**
+scripts/**/__pycache__/
 !project/
 !project/**
 !.subactor/
