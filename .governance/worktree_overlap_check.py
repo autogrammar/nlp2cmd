@@ -632,17 +632,8 @@ def active_statuses(root: Path) -> set[str]:
             continue
         try:
             value = json.loads(candidate.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as error:
-            raise AuditError(f"ticket status registry is invalid: {error}") from error
-        # An exact legacy Wellman scaffold manifest predates the ticket contract
-        # and stays the primary's committed state until its first adoption
-        # merges (#692). It contributes no ticket scopes, like an absent file;
-        # a declared but malformed ticket contract still fails closed below.
-        if isinstance(value, dict) and value.get("schema") == "wellmanifest.manifest/v1" and "ticket" not in value:
-            continue
-        try:
             statuses = value["ticket"]["activeStatuses"]
-        except (KeyError, TypeError) as error:
+        except (OSError, json.JSONDecodeError, KeyError, TypeError) as error:
             raise AuditError(f"ticket status registry is invalid: {error}") from error
         if not isinstance(statuses, list) or not statuses or not all(
             isinstance(item, str) and item for item in statuses
@@ -873,26 +864,17 @@ def discover_checkouts(
 
     pending = sorted(candidate_paths, key=str)
     inspected: set[Path] = set()
-    # Every linked checkout in one Git repository reports the same registry.
-    # Keep the registry lookup keyed by the canonical common Git directory.
-    # Paths returned by a registry are deliberately re-resolved on their own
-    # visit. A stale registry entry can now point at an independent clone, and
-    # trusting the old directory would hide that clone's own registered paths.
-    registry_by_common: dict[Path, list[Path]] = {}
     while pending:
         candidate = pending.pop(0)
         if candidate in inspected:
             continue
         inspected.add(candidate)
         try:
-            common = Path(
-                run_git(candidate, "rev-parse", "--path-format=absolute", "--git-common-dir")
-            ).resolve()
-            registered = registry_by_common.get(common)
-            if registered is None:
-                registered = registered_worktrees(candidate)
-                registry_by_common[common] = registered
-            discovered = {worktree for worktree in registered if worktree not in candidate_paths}
+            discovered = {
+                worktree
+                for worktree in registered_worktrees(candidate)
+                if worktree not in candidate_paths
+            }
         except AuditError as error:
             raise AuditError(f"Cannot inspect registered worktrees for {candidate}: {error}") from error
         candidate_paths.update(discovered)
@@ -1237,7 +1219,7 @@ def main(argv: list[str] | None = None) -> int:
                 code="GOV-WORKTREE-OVERLAP-003",
                 severity="error",
                 message="The worktree overlap audit could not be completed safely.",
-                remediation="Run `git worktree prune` in the primary checkout (a registration whose directory is gone is a prune candidate), or narrow --workspace-root.",
+                remediation="Repair repository metadata or narrow --workspace-root.",
                 evidence={"reason": str(error)},
             )
         ]

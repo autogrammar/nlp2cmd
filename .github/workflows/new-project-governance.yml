@@ -94,9 +94,6 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.11"
-          # The gate installs the pinned runtime from Git on every run; caching pip keeps the
-          # dependency wheels warm so the step costs a checkout instead of a full resolve.
-          cache: pip
       - name: Require provisioned Python on self-hosted runner
         if: runner.environment == 'self-hosted'
         shell: bash

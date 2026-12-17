@@ -295,6 +295,6 @@ max_commits = 500
 badge_color_thresholds = { low = 1.0, medium = 5.0, high = 10.0, critical = 50.0 }
 
 [tool.wellmanifest]
-standard = "0.20.176"
-revision = "fbb3607dee7f8048f9b960e6d38a3d64dfb49949"
+standard = "0.20.160"
+revision = "2b2b470ab9c720cc5e613199ee19a60b0715b8c0"
 gate = "project/governance-check.sh"

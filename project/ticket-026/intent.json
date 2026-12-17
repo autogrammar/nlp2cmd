@@ -1,7 +1,7 @@
 {
   "schema": "new-project.intent/v3",
   "ticket": "ticket-026",
-  "summary": "Upgrade new-project adoption to the published 0.20.176 allocator",
+  "summary": "Upgrade new-project adoption to the published 0.20.160 allocator",
   "workstream": "governance",
   "classification": {
     "kind": "SERVICE",
@@ -9,9 +9,6 @@
     "origin": "health"
   },
   "allowedPaths": [
-    "project/ticket-026/**",
-    "TODO.md",
-    "project/TICKETS.md",
     ".githooks/commit-msg",
     ".githooks/pre-commit",
     ".githooks/pre-push",
@@ -56,6 +53,7 @@
     ".governance/legacy_terminal_retirement.py",
     ".governance/managed-copies.json",
     ".governance/manifest.base.json",
+    ".governance/manifest.json",
     ".governance/manifest.lock.json",
     ".governance/manifest.schema.json",
     ".governance/owner_handoff.py",
@@ -101,17 +99,19 @@
     ".governance/worktrees.lock.json",
     ".governance/worktrees.schema.json",
     "AGENTS.md",
+    "TODO.md",
+    "examples/04_domain_specific/__init__.py",
+    "project/TICKETS.md",
     "project/governance-check.bat",
     "project/governance-check.sh",
     "project/new-ticket.sh",
     "project/readme.sh",
+    "project/ticket-026/**",
     "pyproject.toml",
     "scripts/install-agent-hosts.sh",
     "scripts/runtime.sh",
     "wellmanifest_governance.py",
-    "worktree-guard.yaml",
-    ".governance/manifest.json",
-    "examples/04_domain_specific/__init__.py"
+    "worktree-guard.yaml"
   ],
   "forbiddenPaths": [
     "project/ticket-*/user-*.md"
@@ -123,7 +123,7 @@
   "delivery": {
     "acceptedBaseSha": "3067b287742466ed7e58716dff90fd2de1698b9f",
     "targetBranch": "main",
-    "outcome": "Adopt the published wellmanifest/new-project 0.20.176 managed package and lock over 0.20.35 so native allocation creates canonical worktrees and leases and the repository carries the current governance controller and scripts.",
+    "outcome": "Adopt the published wellmanifest/new-project 0.20.160 managed package and lock over 0.20.35 so native allocation creates canonical worktrees and leases while remaining compatible with the protected governance runtime.",
     "nonGoals": [
       "No application behavior changes outside managed governance files.",
       "No change to review, merge or publication authority.",
@@ -140,7 +140,7 @@
     "standardAdoption": {
       "sourceRepository": "wellmanifest/new-project",
       "fromRevision": "cfaa0bf0ea6b0e7349fed0bb62b5ce15792d687d",
-      "toRevision": "fbb3607dee7f8048f9b960e6d38a3d64dfb49949",
+      "toRevision": "2b2b470ab9c720cc5e613199ee19a60b0715b8c0",
       "managedTargetTakeovers": [
         {
           "path": ".governance/policy-dsl.lock.json",
@@ -154,7 +154,7 @@
     },
     "architecture": {
       "status": "accepted",
-      "decision": "Run the published goal governance adopt --source-revision fbb3607dee7f8048f9b960e6d38a3d64dfb49949 upgrade. It replaces only managed targets declared by the package manifest and lock, updates manifest.lock.json and the pyproject standard pin, and preserves target-owned manifest coordination values.",
+      "decision": "Run the published goal governance adopt --source-revision 2b2b470ab9c720cc5e613199ee19a60b0715b8c0 upgrade. It replaces only managed targets declared by the package manifest and lock, updates manifest.lock.json and the pyproject standard pin, and preserves target-owned manifest coordination values. 0.20.160 is the newest published release compatible with the protected NEW_PROJECT_RUNTIME_SHA (d757476...) used by the governance workflow; 0.20.176 adds a ticket-activity owner-decision rule the pinned runtime rejects.",
       "components": [
         {
           "name": "governance",
