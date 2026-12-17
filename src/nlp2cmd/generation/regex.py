@@ -763,124 +763,143 @@ class RegexEntityExtractor:
     def _post_process(self, entities: dict[str, Any], domain: str, text_lower: str) -> dict[str, Any]:
         """Post-process entities for adapter compatibility."""
         result = entities.copy()
-        
-        if domain == 'sql':
-            # Convert to adapter format
-            if 'where_field' in entities and 'where_value' in entities:
-                result['filters'] = [{
-                    'field': entities['where_field'],
-                    'operator': '=',
-                    'value': entities['where_value'],
-                }]
-            
-            if 'order_by' in entities:
-                direction = entities.get('order_direction', 'ASC')
-                result['ordering'] = [{
-                    'field': entities['order_by'],
-                    'direction': direction,
-                }]
-            
-            if 'aggregation' in entities:
-                canonical_map = {
-                    'policz': 'count',
-                    'count': 'count',
-                    'zsumuj': 'sum',
-                    'sum': 'sum',
-                    'średnia': 'avg',
-                    'avg': 'avg',
-                    'min': 'min',
-                    'max': 'max',
-                }
-                canonical = canonical_map.get(str(entities['aggregation']).lower(), 'count')
-                result['aggregation'] = canonical
-                agg_map = {
-                    'count': 'COUNT',
-                    'policz': 'COUNT',
-                    'sum': 'SUM',
-                    'zsumuj': 'SUM',
-                    'avg': 'AVG',
-                    'średnia': 'AVG',
-                    'min': 'MIN',
-                    'max': 'MAX',
-                }
-                result['aggregations'] = [{
-                    'function': agg_map.get(str(entities['aggregation']).lower(), 'COUNT'),
-                    'field': '*',
-                }]
-            
-            if 'group_by' in entities:
-                result['grouping'] = [entities['group_by']]
-        
-        elif domain == 'shell':
-            if 'filename' in entities and entities.get('filename') and 'file' not in entities:
-                result['file'] = entities['filename']
-            # Check for user folders pattern in raw text first
-            if re.search(r'show\s+list\s+user\s+folders|pokaż\s+listę\s+użytkownik\s+foldery|list\s+user\s+folders|show\s+user\s+folders', text_lower):
-                result['path'] = '~'
-            # Handle user files patterns
-            elif 'path' in entities and entities['path']:
-                path = entities['path']
-                if re.search(r'pliki.*(?:użytkownika|usera|user)|(?:użytkownika|usera|user).*pliki', path, re.IGNORECASE):
-                    result['path'] = '~'
-                elif re.search(r'foldery.*(?:użytkownika|usera|user)|(?:użytkownika|usera|user).*foldery', path, re.IGNORECASE):
-                    result['path'] = '~'
-                elif 'folderze użytkownika' in text_lower or 'folderze usera' in text_lower:
-                    result['path'] = '~'
-                else:
-                    result['path'] = path
-            # Handle "folderze użytkownika" -> default to ~ if no path found
-            elif 'path' not in entities or not entities['path']:
-                if 'file' not in result and 'filename' not in entities:
-                    if re.search(r'folderze\s+użytkownika|katalogu\s+użytkownika|listę\s+folderów\s+użytkownika|listę\s+katalogów\s+użytkownika|foldery\s+użytkownika|user\s+folders|show\s+list\s+user\s+folders|show\s+user\s+folders|list\s+user\s+folders|user\s+folders', text_lower):
-                        result['path'] = '~'
-                    else:
-                        result['path'] = '.'
-            
-            # Normalize path
-            if 'path' in result and result['path']:
-                path = result['path']
-                if path.startswith('~'):
-                    path = path.replace('~', '$HOME', 1)
-                result['path'] = path
-
-            # Backwards compatible: tests expect size as a string (e.g. "100MB")
-            if 'size' in entities and isinstance(entities.get('size'), dict):
-                parsed = entities.get('size') or {}
-                try:
-                    val = parsed.get('value')
-                    unit = parsed.get('unit')
-                    if val is not None and unit:
-                        result['size_parsed'] = parsed
-                        result['size'] = f"{val}{str(unit).upper()}"
-                except Exception:
-                    pass
-            
-            # Build find pattern
-            if 'file_pattern' in entities:
-                result['pattern'] = f"*.{entities['file_pattern']}"
-        
-        elif domain == 'docker':
-            # Ensure container/image names are clean
-            if 'container' in entities:
-                result['container'] = entities['container'].strip('`"\'')
-            if 'image' in entities:
-                result['image'] = entities['image'].strip('`"\'')
-        
-        elif domain == 'kubernetes':
-            # Normalize resource types
-            if 'resource_type' in entities:
-                resource_map = {
-                    'pody': 'pods',
-                    'pod': 'pods',
-                    'deploymenty': 'deployments',
-                    'serwisy': 'services',
-                    'serwis': 'services',
-                }
-                rt = entities['resource_type'].lower()
-                result['resource_type'] = resource_map.get(rt, rt)
-        
+        handlers = {
+            'sql': self._post_process_sql,
+            'shell': self._post_process_shell,
+            'docker': self._post_process_docker,
+            'kubernetes': self._post_process_kubernetes,
+        }
+        handler = handlers.get(domain)
+        if handler is not None:
+            handler(result, entities, text_lower)
         return result
-    
+
+    def _post_process_sql(
+        self, result: dict[str, Any], entities: dict[str, Any], text_lower: str
+    ) -> None:
+        """Convert SQL entities to adapter format."""
+        if 'where_field' in entities and 'where_value' in entities:
+            result['filters'] = [{
+                'field': entities['where_field'],
+                'operator': '=',
+                'value': entities['where_value'],
+            }]
+        if 'order_by' in entities:
+            result['ordering'] = [{
+                'field': entities['order_by'],
+                'direction': entities.get('order_direction', 'ASC'),
+            }]
+        if 'aggregation' in entities:
+            self._apply_sql_aggregation(result, entities['aggregation'])
+        if 'group_by' in entities:
+            result['grouping'] = [entities['group_by']]
+
+    def _apply_sql_aggregation(self, result: dict[str, Any], raw: Any) -> None:
+        key = str(raw).lower()
+        canonical_map = {
+            'policz': 'count',
+            'count': 'count',
+            'zsumuj': 'sum',
+            'sum': 'sum',
+            'średnia': 'avg',
+            'avg': 'avg',
+            'min': 'min',
+            'max': 'max',
+        }
+        agg_map = {
+            'count': 'COUNT',
+            'policz': 'COUNT',
+            'sum': 'SUM',
+            'zsumuj': 'SUM',
+            'avg': 'AVG',
+            'średnia': 'AVG',
+            'min': 'MIN',
+            'max': 'MAX',
+        }
+        result['aggregation'] = canonical_map.get(key, 'count')
+        result['aggregations'] = [{
+            'function': agg_map.get(key, 'COUNT'),
+            'field': '*',
+        }]
+
+    def _post_process_shell(
+        self, result: dict[str, Any], entities: dict[str, Any], text_lower: str
+    ) -> None:
+        """Normalize shell entities for adapter compatibility."""
+        if 'filename' in entities and entities.get('filename') and 'file' not in entities:
+            result['file'] = entities['filename']
+        if re.search(r'show\s+list\s+user\s+folders|pokaż\s+listę\s+użytkownik\s+foldery|list\s+user\s+folders|show\s+user\s+folders', text_lower):
+            result['path'] = '~'
+        elif 'path' in entities and entities['path']:
+            result['path'] = self._normalized_shell_path(entities['path'], text_lower)
+        elif 'path' not in entities or not entities['path']:
+            if 'file' not in result and 'filename' not in entities:
+                result['path'] = '~' if self._is_user_folder_text(text_lower) else '.'
+        self._normalize_shell_result_path(result)
+        self._normalize_shell_size(result, entities)
+        if 'file_pattern' in entities:
+            result['pattern'] = f"*.{entities['file_pattern']}"
+
+    def _normalized_shell_path(self, path: str, text_lower: str) -> str:
+        if re.search(r'pliki.*(?:użytkownika|usera|user)|(?:użytkownika|usera|user).*pliki', path, re.IGNORECASE):
+            return '~'
+        if re.search(r'foldery.*(?:użytkownika|usera|user)|(?:użytkownika|usera|user).*foldery', path, re.IGNORECASE):
+            return '~'
+        if 'folderze użytkownika' in text_lower or 'folderze usera' in text_lower:
+            return '~'
+        return path
+
+    def _is_user_folder_text(self, text_lower: str) -> bool:
+        return bool(re.search(
+            r'folderze\s+użytkownika|katalogu\s+użytkownika|listę\s+folderów\s+użytkownika|listę\s+katalogów\s+użytkownika|foldery\s+użytkownika|user\s+folders|show\s+list\s+user\s+folders|show\s+user\s+folders|list\s+user\s+folders|user\s+folders',
+            text_lower,
+        ))
+
+    def _normalize_shell_result_path(self, result: dict[str, Any]) -> None:
+        if 'path' in result and result['path']:
+            path = result['path']
+            if path.startswith('~'):
+                path = path.replace('~', '$HOME', 1)
+            result['path'] = path
+
+    def _normalize_shell_size(
+        self, result: dict[str, Any], entities: dict[str, Any]
+    ) -> None:
+        if 'size' in entities and isinstance(entities.get('size'), dict):
+            parsed = entities.get('size') or {}
+            try:
+                val = parsed.get('value')
+                unit = parsed.get('unit')
+                if val is not None and unit:
+                    result['size_parsed'] = parsed
+                    result['size'] = f"{val}{str(unit).upper()}"
+            except Exception:
+                pass
+
+    def _post_process_docker(
+        self, result: dict[str, Any], entities: dict[str, Any], text_lower: str
+    ) -> None:
+        """Strip quoting characters from Docker entity names."""
+        if 'container' in entities:
+            result['container'] = entities['container'].strip('`"\'')
+        if 'image' in entities:
+            result['image'] = entities['image'].strip('`"\'')
+
+    def _post_process_kubernetes(
+        self, result: dict[str, Any], entities: dict[str, Any], text_lower: str
+    ) -> None:
+        """Normalize Kubernetes resource type names."""
+        if 'resource_type' in entities:
+            resource_map = {
+                'pody': 'pods',
+                'pod': 'pods',
+                'deploymenty': 'deployments',
+                'serwisy': 'services',
+                'serwis': 'services',
+            }
+            rt = entities['resource_type'].lower()
+            result['resource_type'] = resource_map.get(rt, rt)
+
     def extract_all_numbers(self, text: str) -> list[int]:
         """Extract all numbers from text."""
         return [int(m) for m in re.findall(r'\b(\d+)\b', text)]
