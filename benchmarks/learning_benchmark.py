@@ -142,31 +142,101 @@ def _teacher_models() -> list[str]:
 # ---------------------------------------------------------------------------
 # Benchmark runner
 # ---------------------------------------------------------------------------
-def run_learning_benchmark(*, teacher_model: str, cache_dir: Path) -> dict[str, Any]:
-    log.info("=" * 70)
-    log.info("NLP2CMD Learning-Mode Benchmark")
-    log.info("=" * 70)
+ROUND_LABELS = {1: "COLD (LLM teacher)", 2: "WARM (mixed)", 3: "HOT (all cached)"}
 
-    # Use isolated cache directory for reproducible results
+
+def _round_label(round_num: int) -> str:
+    return ROUND_LABELS.get(round_num, f"Round {round_num}")
+
+
+def _all_queries() -> list[tuple[str, str]]:
+    return [(domain, query) for domain, queries in QUERIES.items() for query in queries]
+
+
+def _prepare_cache_dir(cache_dir: Path) -> None:
     if cache_dir.exists():
         import shutil
         shutil.rmtree(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
 
-    cache = EvolutionaryCache(
-        cache_dir=cache_dir,
-        teacher_model=teacher_model,
-        enable_llm=True,
-    )
 
-    all_queries = []
-    for domain, qs in QUERIES.items():
-        for q in qs:
-            all_queries.append((domain, q))
+def _run_round(cache, all_queries: list[tuple[str, str]], round_num: int) -> dict[str, Any]:
+    label = _round_label(round_num)
+    log.info("-" * 60)
+    log.info("🔄 Round %d: %s", round_num, label)
+    log.info("-" * 60)
 
+    shuffled = list(all_queries)
+    random.seed(int(os.environ.get("NLP2CMD_BENCHMARK_SEED", "42")) + round_num)
+    random.shuffle(shuffled)
+
+    round_results: dict[str, Any] = {
+        "round": round_num,
+        "label": label,
+        "queries": [],
+        "total_time_ms": 0,
+        "cache_hits": 0,
+        "llm_calls": 0,
+        "avg_time_ms": 0,
+    }
+    for domain, query in shuffled:
+        result = cache.lookup(query, domain=domain)
+        round_results["queries"].append({
+            "round": round_num,
+            "domain": domain,
+            "query": query,
+            "command": result.command[:100],
+            "source": result.source,
+            "elapsed_ms": result.elapsed_ms,
+            "cached": result.cached,
+        })
+        if result.cached:
+            round_results["cache_hits"] += 1
+        elif result.source == "llm_teacher":
+            round_results["llm_calls"] += 1
+        round_results["total_time_ms"] += result.elapsed_ms
+        status = "⚡" if result.cached else "🤖"
+        log.info("  %s [%s] %.1fms %s | %s",
+                 status, result.source[:10], result.elapsed_ms, domain,
+                 result.command[:60] if result.command else "(empty)")
+
+    count = len(shuffled)
+    round_results["avg_time_ms"] = round(round_results["total_time_ms"] / count, 3) if count else 0
+    round_results["total_time_ms"] = round(round_results["total_time_ms"], 1)
+    log.info("  📊 Round %d: total=%.1fms avg=%.1fms cache=%d llm=%d",
+             round_num, round_results["total_time_ms"], round_results["avg_time_ms"],
+             round_results["cache_hits"], round_results["llm_calls"])
+    return round_results
+
+
+def _summary(rounds: list[dict[str, Any]], cache_stats: dict[str, Any]) -> dict[str, Any]:
+    round1 = rounds[0] if rounds else {}
+    round3 = rounds[-1] if len(rounds) >= 3 else {}
+    first_avg = round1.get("avg_time_ms", 0)
+    last_avg = round3.get("avg_time_ms", 0)
+    speedup = first_avg / last_avg if first_avg > 0 and last_avg > 0 else 1.0
+    return {
+        "round1_avg_ms": first_avg,
+        "round3_avg_ms": last_avg,
+        "speedup_factor": round(speedup, 1),
+        "cache_hit_rate_pct": cache_stats.get("hit_rate_pct", 0),
+        "cached_entries": cache_stats.get("cached_entries", 0),
+        "total_time_saved_ms": round(
+            round1.get("total_time_ms", 0) - round3.get("total_time_ms", 0), 1
+        ),
+    }
+
+
+def run_learning_benchmark(*, teacher_model: str, cache_dir: Path) -> dict[str, Any]:
+    log.info("=" * 70)
+    log.info("NLP2CMD Learning-Mode Benchmark")
+    log.info("=" * 70)
+
+    _prepare_cache_dir(cache_dir)
+    cache = EvolutionaryCache(cache_dir=cache_dir, teacher_model=teacher_model, enable_llm=True)
+    all_queries = _all_queries()
     log.info("Domains: %d, Base queries: %d, Rounds: %d, Total: %d",
-             len(QUERIES), len(all_queries), NUM_ROUNDS,
-             len(all_queries) * NUM_ROUNDS)
+             len(QUERIES), len(all_queries), NUM_ROUNDS, len(all_queries) * NUM_ROUNDS)
 
     results: dict[str, Any] = {
         "timestamp": datetime.now().isoformat(),
@@ -181,89 +251,14 @@ def run_learning_benchmark(*, teacher_model: str, cache_dir: Path) -> dict[str, 
         "rounds": [],
         "per_query": [],
     }
-
-    # Run rounds
     for round_num in range(1, NUM_ROUNDS + 1):
-        round_label = {1: "COLD (LLM teacher)", 2: "WARM (mixed)", 3: "HOT (all cached)"}
-        log.info("-" * 60)
-        log.info("🔄 Round %d: %s", round_num, round_label.get(round_num, f"Round {round_num}"))
-        log.info("-" * 60)
-
-        # Shuffle queries for pseudo-random order
-        shuffled = list(all_queries)
-        random.seed(int(os.environ.get("NLP2CMD_BENCHMARK_SEED", "42")) + round_num)  # Deterministic but different per round
-        random.shuffle(shuffled)
-
-        round_results = {
-            "round": round_num,
-            "label": round_label.get(round_num, f"Round {round_num}"),
-            "queries": [],
-            "total_time_ms": 0,
-            "cache_hits": 0,
-            "llm_calls": 0,
-            "avg_time_ms": 0,
-        }
-
-        for domain, query in shuffled:
-            lr = cache.lookup(query, domain=domain)
-
-            entry = {
-                "round": round_num,
-                "domain": domain,
-                "query": query,
-                "command": lr.command[:100],
-                "source": lr.source,
-                "elapsed_ms": lr.elapsed_ms,
-                "cached": lr.cached,
-            }
-            round_results["queries"].append(entry)
-            results["per_query"].append(entry)
-
-            if lr.cached:
-                round_results["cache_hits"] += 1
-            elif lr.source == "llm_teacher":
-                round_results["llm_calls"] += 1
-
-            round_results["total_time_ms"] += lr.elapsed_ms
-
-            status = "⚡" if lr.cached else "🤖"
-            log.info("  %s [%s] %.1fms %s | %s",
-                     status, lr.source[:10], lr.elapsed_ms, domain,
-                     lr.command[:60] if lr.command else "(empty)")
-
-        n = len(shuffled)
-        round_results["avg_time_ms"] = round(round_results["total_time_ms"] / n, 3) if n else 0
-        round_results["total_time_ms"] = round(round_results["total_time_ms"], 1)
+        round_results = _run_round(cache, all_queries, round_num)
         results["rounds"].append(round_results)
+        results["per_query"].extend(round_results["queries"])
 
-        log.info("  📊 Round %d: total=%.1fms avg=%.1fms cache=%d llm=%d",
-                 round_num, round_results["total_time_ms"],
-                 round_results["avg_time_ms"],
-                 round_results["cache_hits"], round_results["llm_calls"])
-
-    # Final stats
     cache_stats = cache.get_stats()
     results["cache_stats"] = cache_stats
-
-    # Compute speedup
-    r1 = results["rounds"][0] if results["rounds"] else {}
-    r3 = results["rounds"][-1] if len(results["rounds"]) >= 3 else {}
-    if r1.get("avg_time_ms", 0) > 0 and r3.get("avg_time_ms", 0) > 0:
-        speedup = r1["avg_time_ms"] / r3["avg_time_ms"]
-    else:
-        speedup = 1.0
-
-    results["summary"] = {
-        "round1_avg_ms": r1.get("avg_time_ms", 0),
-        "round3_avg_ms": r3.get("avg_time_ms", 0),
-        "speedup_factor": round(speedup, 1),
-        "cache_hit_rate_pct": cache_stats.get("hit_rate_pct", 0),
-        "cached_entries": cache_stats.get("cached_entries", 0),
-        "total_time_saved_ms": round(
-            r1.get("total_time_ms", 0) - r3.get("total_time_ms", 0), 1
-        ),
-    }
-
+    results["summary"] = _summary(results["rounds"], cache_stats)
     return results
 
 
