@@ -121,7 +121,7 @@ class BrowserMultiFormMixin:
                         try:
                             # First try direct contact URLs (many sites hide menu items behind a hamburger).
                             try:
-                                from state.urllib.parse import urljoin
+                                from urllib.parse import urljoin
                                 base = str(state.page.url or state.url)
                             except Exception:
                                 base = str(state.url)
