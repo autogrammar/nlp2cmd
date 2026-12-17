@@ -96,6 +96,77 @@ def infer_post_check_spec(step: Any, *, intent_name: str = "") -> dict[str, Any]
     return {}
 
 
+def _check_returncode(
+    spec: dict[str, Any], returncode: int | None, violations: list[str]
+) -> None:
+    expected_rc = spec.get("returncode")
+    if expected_rc is not None and returncode is not None and returncode != expected_rc:
+        violations.append(f"returncode {returncode} != expected {expected_rc}")
+
+
+def _check_line_bounds(
+    spec: dict[str, Any], line_count: int, violations: list[str]
+) -> None:
+    min_lines = spec.get("min_lines")
+    if min_lines is not None and line_count < int(min_lines):
+        violations.append(f"stdout line count {line_count} < min_lines {min_lines}")
+
+    max_lines = spec.get("max_lines")
+    if max_lines is not None and line_count > int(max_lines):
+        violations.append(f"stdout line count {line_count} > max_lines {max_lines}")
+
+
+def _check_line_regex(
+    spec: dict[str, Any], lines: list[str], violations: list[str]
+) -> None:
+    line_regex = spec.get("line_regex")
+    if line_regex and lines:
+        pattern = re.compile(str(line_regex))
+        if not any(pattern.search(line) for line in lines):
+            violations.append(f"no stdout line matches regex {line_regex!r}")
+
+
+def _check_contains(
+    spec: dict[str, Any], stdout: str, violations: list[str]
+) -> None:
+    for needle in spec.get("contains", []) or []:
+        if needle and needle not in stdout:
+            violations.append(f"stdout missing required substring {needle!r}")
+
+
+def _check_contains_any(
+    spec: dict[str, Any], stdout: str, violations: list[str]
+) -> None:
+    contains_any = spec.get("contains_any", []) or []
+    if contains_any and not any(needle in stdout for needle in contains_any if needle):
+        violations.append(f"stdout missing any of {contains_any!r}")
+
+
+def _check_not_contains(
+    spec: dict[str, Any], stdout: str, stderr: str, violations: list[str]
+) -> None:
+    for forbidden in spec.get("not_contains", []) or []:
+        if forbidden and forbidden in stdout:
+            violations.append(f"stdout contains forbidden substring {forbidden!r}")
+        if forbidden and forbidden in stderr:
+            violations.append(f"stderr contains forbidden substring {forbidden!r}")
+
+
+def _check_warn_if_missing(
+    spec: dict[str, Any], stdout: str, warnings: list[str]
+) -> None:
+    for needle in spec.get("warn_if_missing", []) or []:
+        if needle and needle not in stdout:
+            warnings.append(f"stdout missing optional substring {needle!r}")
+
+
+def _check_non_empty(
+    spec: dict[str, Any], stdout: str, violations: list[str]
+) -> None:
+    if spec.get("non_empty") and not stdout.strip():
+        violations.append("stdout is empty")
+
+
 def _check_output(
     *,
     spec: dict[str, Any],
@@ -109,46 +180,15 @@ def _check_output(
     if not spec:
         return violations, warnings
 
-    expected_rc = spec.get("returncode")
-    if expected_rc is not None and returncode is not None and returncode != expected_rc:
-        violations.append(f"returncode {returncode} != expected {expected_rc}")
-
     lines = [line for line in stdout.splitlines() if line.strip()]
-
-    min_lines = spec.get("min_lines")
-    if min_lines is not None and len(lines) < int(min_lines):
-        violations.append(f"stdout line count {len(lines)} < min_lines {min_lines}")
-
-    max_lines = spec.get("max_lines")
-    if max_lines is not None and len(lines) > int(max_lines):
-        violations.append(f"stdout line count {len(lines)} > max_lines {max_lines}")
-
-    line_regex = spec.get("line_regex")
-    if line_regex and lines:
-        pattern = re.compile(str(line_regex))
-        if not any(pattern.search(line) for line in lines):
-            violations.append(f"no stdout line matches regex {line_regex!r}")
-
-    for needle in spec.get("contains", []) or []:
-        if needle and needle not in stdout:
-            violations.append(f"stdout missing required substring {needle!r}")
-
-    contains_any = spec.get("contains_any", []) or []
-    if contains_any and not any(needle in stdout for needle in contains_any if needle):
-        violations.append(f"stdout missing any of {contains_any!r}")
-
-    for forbidden in spec.get("not_contains", []) or []:
-        if forbidden and forbidden in stdout:
-            violations.append(f"stdout contains forbidden substring {forbidden!r}")
-        if forbidden and forbidden in stderr:
-            violations.append(f"stderr contains forbidden substring {forbidden!r}")
-
-    for needle in spec.get("warn_if_missing", []) or []:
-        if needle and needle not in stdout:
-            warnings.append(f"stdout missing optional substring {needle!r}")
-
-    if spec.get("non_empty") and not stdout.strip():
-        violations.append("stdout is empty")
+    _check_returncode(spec, returncode, violations)
+    _check_line_bounds(spec, len(lines), violations)
+    _check_line_regex(spec, lines, violations)
+    _check_contains(spec, stdout, violations)
+    _check_contains_any(spec, stdout, violations)
+    _check_not_contains(spec, stdout, stderr, violations)
+    _check_warn_if_missing(spec, stdout, warnings)
+    _check_non_empty(spec, stdout, violations)
 
     return violations, warnings
 
