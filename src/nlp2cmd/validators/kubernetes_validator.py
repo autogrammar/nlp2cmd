@@ -35,11 +35,11 @@ class KubernetesValidator(BaseValidator):
 
     @staticmethod
     def _extract_namespace(tokens_lower: list[str]) -> Optional[str]:
-        for i, token in enumerate(tokens_lower):
-            if token in {"-n", "--namespace"} and i + 1 < len(tokens_lower):
+        for i, item in enumerate(tokens_lower):
+            if item in {"-n", "--namespace"} and i + 1 < len(tokens_lower):
                 return tokens_lower[i + 1]
-            if token.startswith("--namespace="):
-                return token.split("=", 1)[1]
+            if item.startswith("--namespace="):
+                return item.split("=", 1)[1]
         return None
 
     def _check_delete_namespace(self, is_delete: bool, namespace: Optional[str], errors: list[str]) -> None:
@@ -58,9 +58,9 @@ class KubernetesValidator(BaseValidator):
         if not is_scale:
             return
         replicas_val: Optional[str] = None
-        for token in tokens_lower:
-            if token.startswith("--replicas="):
-                replicas_val = token.split("=", 1)[1]
+        for item in tokens_lower:
+            if item.startswith("--replicas="):
+                replicas_val = item.split("=", 1)[1]
                 break
         if replicas_val is None:
             return
