@@ -283,68 +283,72 @@ class EnhancedContextDetector:
     
     def _extract_entities(self, text: str) -> Dict[str, Any]:
         """Extract entities using multiple NLP approaches."""
-        entities = {}
-        
-        # Language detection
-        if LANGDETECT_AVAILABLE:
-            try:
-                entities['language'] = detect(text)
-            except:
-                entities['language'] = 'unknown'
-        
-        # NLTK entity extraction
-        if NLTK_AVAILABLE:
-            try:
-                tokens = word_tokenize(text)
-                pos_tags = pos_tag(tokens)
-                
-                # Extract named entities
-                tree = ne_chunk(pos_tags)
-                named_entities = []
-                for subtree in tree:
-                    if hasattr(subtree, 'label'):
-                        entity_name = ' '.join([token for token, pos in subtree.leaves()])
-                        named_entities.append({'type': subtree.label(), 'name': entity_name})
-                
-                entities['named_entities'] = named_entities
-                
-                # Extract keywords (nouns and verbs)
-                keywords = [token for token, pos in pos_tags if pos.startswith(('NN', 'VB'))]
-                entities['keywords'] = keywords
-                
-                # Extract user-related entities
-                user_keywords = ['user', 'użytkownik', 'użytkownika', 'usera', 'userów', 'użytkowników']
-                user_found = any(keyword.lower() in user_keywords for keyword in keywords)
-                if user_found:
-                    entities['user'] = 'current'  # Default to current user
-                    # Check for specific user names
-                    for token, pos in pos_tags:
-                        if pos == 'NNP' and token.lower() not in user_keywords:
-                            entities['user'] = token
-                            break
-                
-            except Exception as e:
-                print(f"NLTK entity extraction failed: {e}")
-        
-        # TextBlob sentiment and noun phrases
-        if TEXTBLOB_AVAILABLE:
-            try:
-                blob = TextBlob(text)
-                entities['sentiment'] = {
-                    'polarity': blob.sentiment.polarity,
-                    'subjectivity': blob.sentiment.subjectivity
-                }
-                entities['noun_phrases'] = blob.noun_phrases
-            except Exception as e:
-                print(f"TextBlob analysis failed: {e}")
-        
-        # Add regex entities (NEW)
+        entities: Dict[str, Any] = {}
+        self._extract_language_entity(text, entities)
+        self._extract_nltk_entities(text, entities)
+        self._extract_textblob_entities(text, entities)
+        self._extract_regex_entities(text, entities)
+        return entities
+
+    def _extract_language_entity(self, text: str, entities: Dict[str, Any]) -> None:
+        if not LANGDETECT_AVAILABLE:
+            return
+        try:
+            entities['language'] = detect(text)
+        except Exception:
+            entities['language'] = 'unknown'
+
+    def _extract_nltk_entities(self, text: str, entities: Dict[str, Any]) -> None:
+        if not NLTK_AVAILABLE:
+            return
+        try:
+            tokens = word_tokenize(text)
+            pos_tags = pos_tag(tokens)
+            named_entities = []
+            for subtree in ne_chunk(pos_tags):
+                if hasattr(subtree, 'label'):
+                    entity_name = ' '.join([token for token, pos in subtree.leaves()])
+                    named_entities.append({'type': subtree.label(), 'name': entity_name})
+            entities['named_entities'] = named_entities
+            keywords = [token for token, pos in pos_tags if pos.startswith(('NN', 'VB'))]
+            entities['keywords'] = keywords
+            self._extract_user_entity(pos_tags, keywords, entities)
+        except Exception as e:
+            print(f"NLTK entity extraction failed: {e}")
+
+    def _extract_user_entity(
+        self,
+        pos_tags: List[Tuple[str, str]],
+        keywords: List[str],
+        entities: Dict[str, Any],
+    ) -> None:
+        user_keywords = ['user', 'użytkownik', 'użytkownika', 'usera', 'userów', 'użytkowników']
+        if not any(keyword.lower() in user_keywords for keyword in keywords):
+            return
+        entities['user'] = 'current'  # Default to current user
+        for token, pos in pos_tags:
+            if pos == 'NNP' and token.lower() not in user_keywords:
+                entities['user'] = token
+                break
+
+    def _extract_textblob_entities(self, text: str, entities: Dict[str, Any]) -> None:
+        if not TEXTBLOB_AVAILABLE:
+            return
+        try:
+            blob = TextBlob(text)
+            entities['sentiment'] = {
+                'polarity': blob.sentiment.polarity,
+                'subjectivity': blob.sentiment.subjectivity
+            }
+            entities['noun_phrases'] = blob.noun_phrases
+        except Exception as e:
+            print(f"TextBlob analysis failed: {e}")
+
+    def _extract_regex_entities(self, text: str, entities: Dict[str, Any]) -> None:
         try:
             from ..generation.regex import RegexEntityExtractor
             regex_extractor = RegexEntityExtractor()
             regex_entities = regex_extractor.extract(text, 'shell')
-            
-            # Merge regex entities with existing entities
             for key, value in regex_entities.entities.items():
                 if key not in entities:
                     entities[key] = value
@@ -353,9 +357,7 @@ class EnhancedContextDetector:
                     entities[key] = value
         except Exception as e:
             print(f"Regex entity extraction failed: {e}")
-        
-        return entities
-    
+
     def _calculate_keyword_similarity(self, query: str, pattern: str) -> float:
         """Calculate keyword similarity with fuzzy matching."""
         if not pattern:

@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-027",
+  "summary": "Reduce _extract_entities complexity with characterization tests (STARTER-006)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-027/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/generation/enhanced_context.py",
+    "tests/unit/test_enhanced_context.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "9654f61a6ae6aa44e2f6527edb9934227acd97f4",
+    "targetBranch": "main",
+    "outcome": "EnhancedContextDetector._extract_entities drops from cyclomatic complexity 22 to 1 by delegating to language, NLTK, TextBlob and regex helpers with unchanged behavior, pinned by 10 characterization tests (STARTER-006).",
+    "nonGoals": [
+      "No behavior change in optional NLP backends or entity merging.",
+      "No new runtime dependency.",
+      "The alternative examples/03_integrations/web_development/nl_command_parser.py location is left unchanged."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Extract language, NLTK, TextBlob, user and regex entity extraction into private helpers on EnhancedContextDetector; the public method delegates in the same order and returns the same dictionary.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/generation/enhanced_context.py",
+            "tests/unit/test_enhanced_context.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit; the characterization tests also pass on the previous implementation."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_enhanced_context.py",
+          "python3 -m pytest -q tests/unit -k 'regex or enhanced or generation'",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-027/README.md"
+      }
+    ]
+  }
+}
