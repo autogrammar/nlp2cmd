@@ -1,0 +1,75 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-024",
+  "summary": "Reduce _run_shell complexity with characterization tests (STARTER-010)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-024/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/pipeline_runner_shell.py",
+    "tests/unit/test_pipeline_runner_shell.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f38c69f4d2164ec22c3384569fdf2df43cbe39e6",
+    "targetBranch": "main",
+    "outcome": "ShellExecutionMixin._run_shell drops from cyclomatic complexity 27 to 10 with unchanged behaviour, pinned by new characterization tests (STARTER-010).",
+    "nonGoals": [
+      "No change to shell policy, safety policy or resource-discovery semantics.",
+      "Pre-existing unused imports in the module are left as they are."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Split _run_shell into admission (safety policy, parsing, confirmation), resource-discovery lookup, recovery and result construction helpers on the same mixin. Characterization tests are written first against the unchanged implementation.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/pipeline_runner_shell.py",
+            "tests/unit/test_pipeline_runner_shell.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit; the characterization tests also pass on the previous implementation."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/unit/test_pipeline_runner_shell.py tests/unit/test_intract_pipeline_gate.py",
+          "python -m pytest -q tests/unit -k 'pipeline or shell or runner'"
+        ],
+        "evidence": "project/ticket-024/README.md"
+      }
+    ]
+  }
+}
