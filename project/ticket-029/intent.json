@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-029",
+  "summary": "Reduce RegexEntityExtractor._post_process complexity with characterization tests",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-029/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/generation/regex.py",
+    "tests/unit/test_regex_post_process.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "36e0dbcbc1e61dfd3b8bac1f4b31472a5a171b43",
+    "targetBranch": "main",
+    "outcome": "RegexEntityExtractor._post_process drops from cyclomatic complexity 38 to 2, delegating SQL, shell, Docker and Kubernetes post-processing to private helpers with unchanged behavior, pinned by 38 characterization tests.",
+    "nonGoals": [
+      "No behavior change in entity extraction or post-processing outputs.",
+      "No new runtime dependency.",
+      "No changes to other extractors or pattern tables."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Dispatch post-processing by domain to private SQL, shell, Docker and Kubernetes helpers; extract shell path and size normalization helpers while keeping the input-copy contract.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/generation/regex.py",
+            "tests/unit/test_regex_post_process.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit; the characterization tests also pass on the previous implementation."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_regex_post_process.py",
+          "python3 -m pytest -q tests/unit/test_regex_post_process.py tests/iterative/test_postprocessing.py tests/iterative/test_extraction.py tests/iterative/test_custom_patterns.py tests/iterative/test_semantic_entities.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-029/README.md"
+      }
+    ]
+  }
+}
