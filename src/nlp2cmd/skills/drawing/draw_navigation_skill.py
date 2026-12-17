@@ -23,7 +23,14 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Optional
 from nlp2cmd.skills.drawing.canvas_info import CanvasInfo
-from nlp2cmd.skills.drawing.navigation_constants import DRAWING_SITES
+from nlp2cmd.skills.drawing.navigation_constants import (
+    CANVAS_VERIFY_PROMPT,
+    DRAWING_SITES,
+    FIND_POPUP_CLOSE_PROMPT,
+    FIND_TOOL_PROMPT,
+    POPUP_CSS_SELECTORS,
+    POPUP_TEXTS,
+)
 from nlp2cmd.skills.drawing.navigation_result import NavigationResult
 from nlp2cmd.skills.drawing.navigation_state import NavigationState
 from nlp2cmd.skills.drawing.navigation_step import NavigationStep

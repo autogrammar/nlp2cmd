@@ -26,6 +26,10 @@ from typing import Any, Optional
 from nlp2cmd.skills.drawing.object_assessment import ObjectAssessment
 from nlp2cmd.skills.drawing.object_status import ObjectStatus
 from nlp2cmd.skills.drawing.task_plan import TaskPlan
+from nlp2cmd.skills.drawing.validation_constants import (
+    PROGRESS_CHECK_PROMPT,
+    TASK_VALIDATION_PROMPT,
+)
 from nlp2cmd.skills.drawing.validation_report import ValidationReport
 
 class DrawValidationSkill:

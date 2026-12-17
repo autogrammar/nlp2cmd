@@ -6,6 +6,7 @@ import re
 import sys
 from dataclasses import dataclass
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 from nlp2cmd.adapters.base import AdapterConfig, BaseDSLAdapter, SafetyPolicy
 from nlp2cmd.ir import ActionIR

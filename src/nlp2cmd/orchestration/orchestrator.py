@@ -321,6 +321,8 @@ class Orchestrator:
                 max_tokens=1500, temperature=0.3,
             )
             if resp.success:
+                from nlp2cmd.orchestration.engine import _parse_json
+
                 data = _parse_json(resp.content)
                 steps = [
                     StepDef(

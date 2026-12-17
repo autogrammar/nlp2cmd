@@ -73,6 +73,8 @@ class FillFormAction(DomAction):
         
         # Try site explorer
         try:
+            from nlp2cmd.web_schema.site_explorer import SiteExplorer
+
             explorer = SiteExplorer(max_depth=2, max_pages=8, headless=False)
             explore_result = explorer.find_form(
                 url=ctx.url,

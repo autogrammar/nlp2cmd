@@ -2,6 +2,7 @@
 """Dynamic schema generator without hardcoded templates."""
 
 import json
+import re
 from typing import Dict, List, Optional, Tuple
 from pathlib import Path
 

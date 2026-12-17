@@ -1,0 +1,94 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-034",
+  "summary": "Fix undefined names in 11 nlp2cmd runtime paths (find_form, doctor, ...)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-034/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/adapters/browser.py",
+    "src/nlp2cmd/cli/commands/doctor.py",
+    "src/nlp2cmd/cli/display.py",
+    "src/nlp2cmd/dom_actions/forms.py",
+    "src/nlp2cmd/intelligent/dynamic_generator.py",
+    "src/nlp2cmd/orchestration/orchestrator.py",
+    "src/nlp2cmd/plan_execution/step_orchestrator.py",
+    "src/nlp2cmd/schema_extraction/registry.py",
+    "src/nlp2cmd/skills/drawing/draw_navigation_skill.py",
+    "src/nlp2cmd/skills/drawing/draw_validation_skill.py",
+    "src/nlp2cmd/web_schema/site_explorer.py",
+    "tests/unit/test_undefined_names.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d7d3e3452d8e3c50aa5c354245c911dca5f791c3",
+    "targetBranch": "main",
+    "outcome": "The 11 runtime paths that used undefined names work: SiteExplorer.find_form() honours its intent, Orchestrator.plan() uses the LLM answer, doctor/display/drawing skills and others have their imports (PLF-122).",
+    "nonGoals": [
+      "Annotation-only undefined names under `from __future__ import annotations` (4 cases).",
+      "Unused-import cleanup."
+    ],
+    "complexity": "L",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 12,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add the missing imports (local where a module cycle exists: SiteExplorer in dom_actions, _parse_json in the orchestrator) and use find_form's own intent parameter instead of the copied content_type name.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/web_schema/site_explorer.py",
+            "src/nlp2cmd/dom_actions/forms.py",
+            "src/nlp2cmd/adapters/browser.py",
+            "src/nlp2cmd/cli/commands/doctor.py",
+            "src/nlp2cmd/cli/display.py",
+            "src/nlp2cmd/intelligent/dynamic_generator.py",
+            "src/nlp2cmd/orchestration/orchestrator.py",
+            "src/nlp2cmd/plan_execution/step_orchestrator.py",
+            "src/nlp2cmd/schema_extraction/registry.py",
+            "src/nlp2cmd/skills/drawing/draw_navigation_skill.py",
+            "src/nlp2cmd/skills/drawing/draw_validation_skill.py",
+            "tests/unit/test_undefined_names.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_undefined_names.py"
+        ],
+        "evidence": "project/ticket-034/README.md"
+      }
+    ]
+  }
+}
