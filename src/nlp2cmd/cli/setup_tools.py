@@ -7,6 +7,8 @@ import os
 import shutil
 import subprocess
 
+from nlp2cmd.version_probe import VersionAction
+
 
 def setup_main(argv: list[str] | None = None) -> int:
     """Set up the user-level cache for optional browser dependencies."""
@@ -14,6 +16,7 @@ def setup_main(argv: list[str] | None = None) -> int:
         prog="nlp2cmd-setup",
         description="Configure the cache for optional browser dependencies.",
     )
+    parser.add_argument("--version", action=VersionAction, nargs=0, help="Show version provenance")
     cache_home = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     parser.add_argument("--cache-dir", type=Path, default=cache_home / "nlp2cmd" / "external")
     args = parser.parse_args(argv)
@@ -40,6 +43,7 @@ def desktop_main(argv: list[str] | None = None) -> int:
         prog="nlp2cmd-install-desktop",
         description="Install Linux desktop integration tools with the system package manager.",
     )
+    parser.add_argument("--version", action=VersionAction, nargs=0, help="Show version provenance")
     parser.parse_args(argv)
     bash = shutil.which("bash")
     if bash is None:

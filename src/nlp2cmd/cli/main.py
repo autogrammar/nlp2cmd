@@ -475,6 +475,12 @@ def main(
         show_decision_tree_info(query, console)
         return
 
+    if version and ctx.invoked_subcommand is None:
+        from nlp2cmd.version_probe import version_report
+
+        click.echo(version_report("nlp2cmd"))
+        return
+
     if ctx.invoked_subcommand is None:
         auto_stdin = (not stdin_mode) and (not query) and (not sys.stdin.isatty())
         if (stdin_mode or auto_stdin) and not query:
@@ -493,10 +499,6 @@ def main(
         execute_web = False
 
     if ctx.invoked_subcommand is None:
-        if version:
-            from nlp2cmd import __version__
-            console.print(f"nlp2cmd version {__version__}")
-            return
         # --source stream mode: dispatch to StreamRouter
         if source_uri and query:
             from nlp2cmd.streams import StreamRouter

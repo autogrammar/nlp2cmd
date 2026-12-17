@@ -10,6 +10,7 @@ from typing import Any
 
 from nlp2cmd import __version__
 from nlp2cmd.mcp.tools import MCP_TOOLS, call_tool
+from nlp2cmd.version_probe import VersionAction
 
 _PROTOCOL_VERSION = "2024-11-05"
 _SERVER_NAME = "nlp2cmd"
@@ -102,6 +103,7 @@ def run_stdio() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="nlp2cmd-mcp")
+    parser.add_argument("--version", action=VersionAction, nargs=0, help="Show version provenance")
     parser.parse_args(argv)
     return run_stdio()
 
