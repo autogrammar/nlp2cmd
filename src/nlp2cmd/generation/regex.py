@@ -140,6 +140,9 @@ class RegexEntityExtractor:
             r'(?:użytkownika|usera|user)(?:\s|$)',
         ],
         'file': [
+            # File name for deletion
+            r'(?:delete|remove|usuń|rm)\s+(?:plik|file)?\s*([`"\']?[\w\.\-]+[`"\']?)',
+            # The live 'file' patterns come first; the ones below were shadowed by a duplicate key (PLF-138).
             r'(?:plik|file|log(?:ach|i|ów)?|logs?)\s+[`"\']?((?:\./|\.\./|/)[\w\.\-/]+\.[A-Za-z0-9]{1,8})[`"\']?',
             r'[`"\']?((?:\./|\.\./|/)[\w\.\-/]+\.(?:log|txt|json|ya?ml|csv|tsv|py|sh|md))[`"\']?',
             r'\b([\w\-]+\.(?:log|txt|json|ya?ml|csv|tsv|py|sh|md))\b',
@@ -215,16 +218,15 @@ class RegexEntityExtractor:
             r'(?:create|make|utwórz|stwórz)\s+(?:directory|folder|katalog)\s+([a-zA-Z0-9_-]+)',
             r'(?:mkdir|mkdir)\s+([a-zA-Z0-9_-]+)',
         ],
-        'file': [
-            # File name for deletion
-            r'(?:delete|remove|usuń|rm)\s+(?:plik|file)?\s*([`"\']?[\w\.\-]+[`"\']?)',
-        ],
         'pid': [
             # Process ID for kill command
             r'(?:kill|zabij)\s+(?:process|proces)?\s*(\d+)',
             r'(?:kill|zabij)\s+-9\s+(\d+)',
         ],
         'process_name': [
+            r'(?:proces|process)\s+[`"\']?(\w+)[`"\']?',
+            r'(?:kill|zabij)\s+[`"\']?(\w+)[`"\']?',
+            # The live 'process_name' patterns come first; the ones below were shadowed by a duplicate key (PLF-138).
             # Process name for search
             r'(?:find|znajdź|grep)\s+(?:process|proces)\s+([a-zA-Z0-9_-]+)',
             r'(?:ps aux|grep)\s+([a-zA-Z0-9_-]+)',
@@ -241,10 +243,6 @@ class RegexEntityExtractor:
             r'(?:zmodyfikowane|modified|utworzone|created)\s+(?:w\s+ciągu\s+)?ostatnich\s+(\d+)\s*(dni|days?|godzin|hours?)',
             r'(?:zmodyfikowane|modified|utworzone|created)\s+(?:w\s+ciągu\s+)?ostatnie\s+(\d+)\s*(dni|days?|godzin|hours?)',
             r'(?:zmodyfikowane|modified|utworzone|created)\s+(?:in\s+)?last\s+(\d+)\s*(dni|days?|godzin|hours?)',
-        ],
-        'process_name': [
-            r'(?:proces|process)\s+[`"\']?(\w+)[`"\']?',
-            r'(?:kill|zabij)\s+[`"\']?(\w+)[`"\']?',
         ],
         'grep_pattern': [
             r'(?:szukaj|grep|find|wyszukaj)\s+[`"\']?(.+?)[`"\']?\s+(?:w|in)',
