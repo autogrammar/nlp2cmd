@@ -292,173 +292,136 @@ class LLMValidator:
         """Return domain tags covered by the commands in a pipe chain."""
         return {self._CMD_DOMAIN[b] for b in cmd_bases if b in self._CMD_DOMAIN}
 
-    def _deterministic_pre_check(
-        self, query: str, command: str, output: str,
-    ) -> Optional[ValidationVerdict]:
-        """General-purpose deterministic verdict for clear-cut cases.
+    @staticmethod
+    def _has_any(text: str, *needles: str) -> bool:
+        return any(needle in text for needle in needles)
 
-        Works with any command (including piped chains) by:
-          1. Detecting error-only output → auto-fail.
-          2. Detecting query-command domain mismatch → fall through to LLM.
-          3. Recognising common output patterns (IPs, paths, tables).
-          4. Command-specific signal checks (pipe-aware).
-          5. General keyword overlap between query and output.
-
-        Returns None when uncertain — the caller should fall through to LLM.
-        """
-        out_lower = output.lower()
-        cmd_lower = command.lower().strip()
-        q_lower = query.lower()
-
-        lines = [l.strip() for l in output.splitlines() if l.strip()]
-        if not lines:
-            return None  # empty already handled above
-
-        has_errors = any(err in out_lower for err in self._ERROR_INDICATORS)
-
-        # ── 1. Auto-fail: output consists only of error messages ──────────
-        if has_errors:
-            non_error = [
-                l for l in lines
-                if not any(e in l.lower() for e in self._ERROR_INDICATORS)
-            ]
-            if not non_error:
-                return ValidationVerdict(
-                    verdict="fail",
-                    reason="Output contains only error messages",
-                    score=0.05,
-                    model="deterministic",
-                )
-            return None  # mixed errors + data → uncertain
-
-        # From here: no error indicators present
-        _ca = lambda *needles: any(n in out_lower for n in needles)
-
-        # ── 2. Pipe-aware command parsing ─────────────────────────────────
-        cmd_bases = self._pipe_cmd_bases(cmd_lower)
-        q_domains = self._query_domain(q_lower)
-        c_domains = self._cmd_domains(cmd_bases)
-
-        # Domain mismatch guard: if query clearly asks for domain X but the
-        # command belongs to domain Y, let the LLM decide.
-        if q_domains and c_domains and not (q_domains & c_domains):
-            return None
-
-        # ── 3. Detect structured output patterns ──────────────────────────
-        ip_addrs = self._IP_RE.findall(output)
-        has_ips = len(ip_addrs) >= 1
-        has_paths = lines and all(
-            l.startswith("/") or l.startswith("./") for l in lines[:5]
+    @staticmethod
+    def _verdict(verdict: str, reason: str, score: float) -> ValidationVerdict:
+        return ValidationVerdict(
+            verdict=verdict, reason=reason, score=score, model="deterministic",
         )
 
-        # ── 4. Command-specific signal checks (pipe-aware) ───────────────
+    def _error_only_verdict(self, out_lower: str, lines: list[str]) -> tuple[bool, Optional[ValidationVerdict]]:
+        if not any(err in out_lower for err in self._ERROR_INDICATORS):
+            return False, None
+        non_error = [
+            line for line in lines
+            if not any(err in line.lower() for err in self._ERROR_INDICATORS)
+        ]
+        if not non_error:
+            return True, self._verdict("fail", "Output contains only error messages", 0.05)
+        return True, None
 
-        # -- ping --
-        if "ping" in cmd_bases:
-            if _ca("bytes from", "icmp_seq=", "ttl=", "packets transmitted"):
-                return ValidationVerdict(
-                    verdict="pass", reason="Ping reply received",
-                    score=0.9, model="deterministic",
-                )
+    def _ping_verdict(self, cmd_bases: list[str], out_lower: str) -> Optional[ValidationVerdict]:
+        if "ping" in cmd_bases and self._has_any(out_lower, "bytes from", "icmp_seq=", "ttl=", "packets transmitted"):
+            return self._verdict("pass", "Ping reply received", 0.9)
+        return None
 
-        # -- nmap (anywhere in pipe) --
-        if "nmap" in cmd_bases:
-            nmap_full = _ca("/tcp", "open", "service info", "nmap scan report")
-            camera_kw_in_q = any(w in q_lower for w in (
-                "camera", "kamera", "kamery", "webcam",
-            ))
-            camera_kw_in_out = _ca(
-                "rtsp", "webcam", "camera", "hikvision",
-                "axis", "foscam", "onvif", "dcs",
-            )
-            # Full nmap output (not piped through grep/awk)
-            if nmap_full:
-                if camera_kw_in_q and camera_kw_in_out:
-                    return ValidationVerdict(
-                        verdict="pass",
-                        reason="Camera/webcam data found in nmap output",
-                        score=0.85, model="deterministic",
-                    )
-                if camera_kw_in_q and not camera_kw_in_out:
-                    return ValidationVerdict(
-                        verdict="fail",
-                        reason="Nmap scan succeeded but no camera keywords in output",
-                        score=0.2, model="deterministic",
-                    )
-                return ValidationVerdict(
-                    verdict="pass", reason="Nmap found open ports/services",
-                    score=0.8, model="deterministic",
-                )
-            # Piped nmap: output was filtered (grep/awk stripped markers)
-            # → if output still has IPs and query is about network → pass
-            if has_ips and "network" in q_domains:
-                return ValidationVerdict(
-                    verdict="pass",
-                    reason=f"Network scan produced {len(ip_addrs)} IP address(es)",
-                    score=0.75, model="deterministic",
-                )
-
-        # -- find / locate --
-        if "find" in cmd_bases or "locate" in cmd_bases:
-            if has_paths:
-                return ValidationVerdict(
-                    verdict="pass",
-                    reason=f"Found {len(lines)} matching path(s)",
-                    score=0.85, model="deterministic",
-                )
-
-        # -- ls --
-        if "ls" in cmd_bases and lines:
-            return ValidationVerdict(
-                verdict="pass", reason="Directory listing produced",
-                score=0.85, model="deterministic",
-            )
-
-        # -- df / du --
-        if {"df", "du"} & set(cmd_bases):
-            if _ca("filesystem", "size", "mounted on", "use%", "/dev/"):
-                return ValidationVerdict(
-                    verdict="pass", reason="Disk usage data shown",
-                    score=0.85, model="deterministic",
-                )
-
-        # -- ps --
-        if "ps" in cmd_bases:
-            if _ca("pid", "%cpu", "%mem", "command", "stat"):
-                return ValidationVerdict(
-                    verdict="pass", reason="Process listing shown",
-                    score=0.85, model="deterministic",
-                )
-
-        # ── 5. General pattern-based verdicts ─────────────────────────────
-
-        # IP addresses in output + network-related query
+    def _nmap_verdict(self, cmd_bases: list[str], q_lower: str, q_domains: set[str],
+                      out_lower: str, has_ips: bool, ip_addrs: list[str]) -> Optional[ValidationVerdict]:
+        if "nmap" not in cmd_bases:
+            return None
+        nmap_full = self._has_any(out_lower, "/tcp", "open", "service info", "nmap scan report")
+        camera_kw_in_q = any(w in q_lower for w in ("camera", "kamera", "kamery", "webcam"))
+        camera_kw_in_out = self._has_any(
+            out_lower, "rtsp", "webcam", "camera", "hikvision", "axis", "foscam", "onvif", "dcs",
+        )
+        if nmap_full:
+            if camera_kw_in_q and camera_kw_in_out:
+                return self._verdict("pass", "Camera/webcam data found in nmap output", 0.85)
+            if camera_kw_in_q and not camera_kw_in_out:
+                return self._verdict("fail", "Nmap scan succeeded but no camera keywords in output", 0.2)
+            return self._verdict("pass", "Nmap found open ports/services", 0.8)
         if has_ips and "network" in q_domains:
-            return ValidationVerdict(
-                verdict="pass",
-                reason=f"Output contains {len(ip_addrs)} IP address(es) for network query",
-                score=0.75, model="deterministic",
-            )
+            return self._verdict("pass", f"Network scan produced {len(ip_addrs)} IP address(es)", 0.75)
+        return None
 
-        # File paths in output + file-related query
+    def _find_verdict(self, cmd_bases: list[str], lines: list[str], has_paths) -> Optional[ValidationVerdict]:
+        if ("find" in cmd_bases or "locate" in cmd_bases) and has_paths:
+            return self._verdict("pass", f"Found {len(lines)} matching path(s)", 0.85)
+        return None
+
+    def _ls_verdict(self, cmd_bases: list[str], lines: list[str]) -> Optional[ValidationVerdict]:
+        if "ls" in cmd_bases and lines:
+            return self._verdict("pass", "Directory listing produced", 0.85)
+        return None
+
+    def _df_verdict(self, cmd_bases: list[str], out_lower: str) -> Optional[ValidationVerdict]:
+        if {"df", "du"} & set(cmd_bases) and self._has_any(
+            out_lower, "filesystem", "size", "mounted on", "use%", "/dev/",
+        ):
+            return self._verdict("pass", "Disk usage data shown", 0.85)
+        return None
+
+    def _ps_verdict(self, cmd_bases: list[str], out_lower: str) -> Optional[ValidationVerdict]:
+        if "ps" in cmd_bases and self._has_any(out_lower, "pid", "%cpu", "%mem", "command", "stat"):
+            return self._verdict("pass", "Process listing shown", 0.85)
+        return None
+
+    def _command_signal_verdict(self, cmd_bases: list[str], q_lower: str,
+                                q_domains: set[str], out_lower: str, lines: list[str],
+                                has_ips: bool, ip_addrs: list[str], has_paths) -> Optional[ValidationVerdict]:
+        for check in (
+            self._ping_verdict(cmd_bases, out_lower),
+            self._nmap_verdict(cmd_bases, q_lower, q_domains, out_lower, has_ips, ip_addrs),
+            self._find_verdict(cmd_bases, lines, has_paths),
+            self._ls_verdict(cmd_bases, lines),
+            self._df_verdict(cmd_bases, out_lower),
+            self._ps_verdict(cmd_bases, out_lower),
+        ):
+            if check is not None:
+                return check
+        return None
+
+    def _general_pattern_verdict(self, q_lower: str, out_lower: str, lines: list[str],
+                                 q_domains: set[str], has_ips: bool,
+                                 ip_addrs: list[str], has_paths) -> Optional[ValidationVerdict]:
+        if has_ips and "network" in q_domains:
+            return self._verdict(
+                "pass", f"Output contains {len(ip_addrs)} IP address(es) for network query", 0.75,
+            )
         if has_paths and "file" in q_domains:
-            return ValidationVerdict(
-                verdict="pass",
-                reason=f"Output contains {len(lines)} file path(s)",
-                score=0.75, model="deterministic",
-            )
-
-        # Keyword overlap: if ≥3 query words (len≥3) appear in output
+            return self._verdict("pass", f"Output contains {len(lines)} file path(s)", 0.75)
         q_words = set(re.findall(r'[a-ząćęłńóśźż]{3,}', q_lower))
         overlap = q_words & set(re.findall(r'[a-ząćęłńóśźż]{3,}', out_lower))
         if len(overlap) >= 3 and len(lines) >= 2:
-            return ValidationVerdict(
-                verdict="pass",
-                reason=f"Output contains {len(overlap)} query keywords: {', '.join(list(overlap)[:4])}",
-                score=0.7, model="deterministic",
+            return self._verdict(
+                "pass", f"Output contains {len(overlap)} query keywords: {', '.join(list(overlap)[:4])}", 0.7,
             )
+        return None
 
-        return None  # uncertain → fall through to LLM
+    def _deterministic_pre_check(
+        self, query: str, command: str, output: str,
+    ) -> Optional[ValidationVerdict]:
+        """General-purpose deterministic verdict for clear-cut cases."""
+        out_lower = output.lower()
+        cmd_lower = command.lower().strip()
+        q_lower = query.lower()
+        lines = [line.strip() for line in output.splitlines() if line.strip()]
+        if not lines:
+            return None
+        is_error_case, verdict = self._error_only_verdict(out_lower, lines)
+        if is_error_case:
+            return verdict
+
+        cmd_bases = self._pipe_cmd_bases(cmd_lower)
+        q_domains = self._query_domain(q_lower)
+        c_domains = self._cmd_domains(cmd_bases)
+        if q_domains and c_domains and not (q_domains & c_domains):
+            return None
+
+        ip_addrs = self._IP_RE.findall(output)
+        has_ips = len(ip_addrs) >= 1
+        has_paths = lines and all(line.startswith("/") or line.startswith("./") for line in lines[:5])
+        verdict = self._command_signal_verdict(
+            cmd_bases, q_lower, q_domains, out_lower, lines, has_ips, ip_addrs, has_paths,
+        )
+        if verdict is not None:
+            return verdict
+        return self._general_pattern_verdict(
+            q_lower, out_lower, lines, q_domains, has_ips, ip_addrs, has_paths,
+        )
 
     def _build_dynamic_hints(self, query: str, command: str, output: str) -> str:
         """Build context hints for the prompt from command + stdout/stderr.
