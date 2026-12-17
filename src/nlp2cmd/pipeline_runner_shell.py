@@ -41,6 +41,8 @@ from nlp2cmd.adapters.base import SafetyPolicy
 class ShellExecutionMixin:
     """Shell command execution methods for PipelineRunner."""
 
+    _MAX_DISCOVERY_ATTEMPTS = 3
+
     def _run_shell(
         self,
         command: str,
@@ -58,55 +60,15 @@ class ShellExecutionMixin:
         use_resource_discovery is True, automatically attempts to discover
         and use alternative paths.
         """
-        cmd = str(command or "").strip()
-        if not cmd:
-            return RunnerResult(success=False, kind="shell", error="Empty command")
-
-        if self.safety_policy is not None:
-            chk = self._check_against_safety_policy(cmd, self.safety_policy)
-            if not chk["allowed"]:
-                return RunnerResult(success=False, kind="shell", error=str(chk.get("reason") or "Blocked"))
-            if chk.get("requires_confirmation") and not confirm:
-                return RunnerResult(
-                    success=False,
-                    kind="shell",
-                    error="Command requires confirmation",
-                    data={"requires_confirmation": True},
-                )
-
-        parsed = self._parse_shell_command(cmd)
-        if not parsed["allowed"]:
-            return RunnerResult(success=False, kind="shell", error=str(parsed.get("reason") or "Blocked"))
-
-        if parsed.get("requires_confirmation") and not confirm:
-            return RunnerResult(
-                success=False,
-                kind="shell",
-                error="Command requires confirmation",
-                data={"requires_confirmation": True},
-            )
-
-        argv = parsed.get("argv")
-        if not isinstance(argv, list) or not argv:
-            return RunnerResult(success=False, kind="shell", error="Failed to parse command")
-
+        admitted = self._admit_shell_command(str(command or "").strip(), confirm)
+        if isinstance(admitted, RunnerResult):
+            return admitted
         if dry_run:
-            return RunnerResult(success=True, kind="shell", data={"argv": argv, "dry_run": True})
+            return RunnerResult(success=True, kind="shell", data={"argv": admitted, "dry_run": True})
 
-        # Initialize resource discovery if enabled
-        resource_discovery = None
-        if use_resource_discovery:
-            try:
-                from nlp2cmd.exploration.resource_discovery import get_resource_discovery_manager
-                resource_discovery = get_resource_discovery_manager()
-            except Exception:
-                pass
-
-        # Try execution with potential recovery
-        current_argv = argv
-        discovery_attempts = 0
-        max_discovery_attempts = 3
-
+        discovery = self._shell_resource_discovery() if use_resource_discovery else None
+        current_argv = admitted
+        attempts = 0
         while True:
             cp = subprocess.run(
                 current_argv,
@@ -116,52 +78,77 @@ class ShellExecutionMixin:
                 timeout=timeout_s,
                 check=False,
             )
+            if cp.returncode == 0 or discovery is None or attempts >= self._MAX_DISCOVERY_ATTEMPTS:
+                return self._shell_result(current_argv, cp)
+            recovered = self._recover_shell_argv(discovery, current_argv, cp, attempts)
+            if recovered is None:
+                return self._shell_result(current_argv, cp)
+            current_argv = recovered
+            attempts += 1
 
-            if cp.returncode == 0:
+    def _admit_shell_command(self, cmd: str, confirm: bool) -> RunnerResult | list[str]:
+        """Return the argv to run, or the RunnerResult that rejects the command."""
+        if not cmd:
+            return RunnerResult(success=False, kind="shell", error="Empty command")
+
+        checks = []
+        if self.safety_policy is not None:
+            checks.append(self._check_against_safety_policy(cmd, self.safety_policy))
+        parsed = self._parse_shell_command(cmd)
+        checks.append(parsed)
+        for check in checks:
+            if not check["allowed"]:
+                return RunnerResult(success=False, kind="shell", error=str(check.get("reason") or "Blocked"))
+            if check.get("requires_confirmation") and not confirm:
                 return RunnerResult(
-                    success=True,
+                    success=False,
                     kind="shell",
-                    data={
-                        "argv": current_argv,
-                        "returncode": cp.returncode,
-                        "stdout": cp.stdout,
-                        "stderr": cp.stderr,
-                    },
+                    error="Command requires confirmation",
+                    data={"requires_confirmation": True},
                 )
 
-            # Command failed - check if we can recover via resource discovery
-            if resource_discovery and discovery_attempts < max_discovery_attempts:
-                error_output = cp.stderr or ""
-                command_str = " ".join(current_argv)
-                
-                recovered, new_command = resource_discovery.handle_execution_failure(
-                    command_str,
-                    error_output,
-                    discovery_attempts,
-                )
-                
-                if recovered and new_command:
-                    # Parse new command and retry
-                    try:
-                        import shlex
-                        current_argv = shlex.split(new_command)
-                        discovery_attempts += 1
-                        continue
-                    except Exception:
-                        pass
+        argv = parsed.get("argv")
+        if not isinstance(argv, list) or not argv:
+            return RunnerResult(success=False, kind="shell", error="Failed to parse command")
+        return argv
 
-            # No recovery possible - return failure
-            return RunnerResult(
-                success=False,
-                kind="shell",
-                data={
-                    "argv": current_argv,
-                    "returncode": cp.returncode,
-                    "stdout": cp.stdout,
-                    "stderr": cp.stderr,
-                },
-                error=None if cp.returncode == 0 else (cp.stderr.strip() or f"returncode={cp.returncode}"),
-            )
+    @staticmethod
+    def _shell_resource_discovery():
+        try:
+            from nlp2cmd.exploration.resource_discovery import get_resource_discovery_manager
+            return get_resource_discovery_manager()
+        except Exception:
+            return None
+
+    @staticmethod
+    def _recover_shell_argv(discovery, argv: list[str], cp, attempts: int) -> list[str] | None:
+        """Ask resource discovery for a replacement command; None when it has none."""
+        recovered, new_command = discovery.handle_execution_failure(
+            " ".join(argv),
+            cp.stderr or "",
+            attempts,
+        )
+        if not (recovered and new_command):
+            return None
+        try:
+            return shlex.split(new_command)
+        except Exception:
+            return None
+
+    @staticmethod
+    def _shell_result(argv: list[str], cp) -> RunnerResult:
+        success = cp.returncode == 0
+        return RunnerResult(
+            success=success,
+            kind="shell",
+            data={
+                "argv": argv,
+                "returncode": cp.returncode,
+                "stdout": cp.stdout,
+                "stderr": cp.stderr,
+            },
+            error=None if success else (cp.stderr.strip() or f"returncode={cp.returncode}"),
+        )
 
     def _parse_shell_command(self, command: str) -> dict[str, Any]:
         cmd = command.strip()
