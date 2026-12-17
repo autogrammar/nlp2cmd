@@ -475,6 +475,12 @@ def main(
         show_decision_tree_info(query, console)
         return
 
+    if version and ctx.invoked_subcommand is None:
+        from nlp2cmd.version_probe import version_report
+
+        click.echo(version_report("nlp2cmd"))
+        return
+
     if ctx.invoked_subcommand is None:
         auto_stdin = (not stdin_mode) and (not query) and (not sys.stdin.isatty())
         if (stdin_mode or auto_stdin) and not query:
@@ -493,10 +499,6 @@ def main(
         execute_web = False
 
     if ctx.invoked_subcommand is None:
-        if version:
-            from nlp2cmd import __version__
-            console.print(f"nlp2cmd version {__version__}")
-            return
         # --source stream mode: dispatch to StreamRouter
         if source_uri and query:
             from nlp2cmd.streams import StreamRouter
@@ -787,18 +789,36 @@ def analyze_env(ctx, output: Optional[str]):
 # ---------------------------------------------------------------------------
 # CLI entry point
 # ---------------------------------------------------------------------------
+def _root_version_requested(args: list[str]) -> bool:
+    """Return True when a root-level ``-v``/``--version`` flag precedes any operand."""
+    takes_value = {
+        name
+        for param in main.params
+        if isinstance(param, click.Option) and not param.is_flag and not param.count
+        for name in param.opts
+    }
+    skip_value = False
+    for arg in args:
+        if skip_value:
+            skip_value = False
+            continue
+        if arg in ("-v", "--version"):
+            return True
+        if arg == "--" or not arg.startswith("-"):
+            return False
+        skip_value = arg in takes_value
+    return False
+
+
 def cli_entry_point():
     """Entry point that handles natural language queries before Click."""
-    try:
-        from nlp2cmd.autoupdate import check_for_updates
-        check_for_updates("nlp2cmd")
-    except Exception:
-        pass
-
-    import sys
-    
-    # Get command line arguments
-    args = sys.argv[1:]  # Skip the script name
+    args = sys.argv[1:]
+    if not _root_version_requested(args):
+        try:
+            from nlp2cmd.autoupdate import check_for_updates
+            check_for_updates("nlp2cmd")
+        except Exception:
+            pass
     
     # Lazily register subcommands depending on argv
     _register_subcommands_for_args(args)

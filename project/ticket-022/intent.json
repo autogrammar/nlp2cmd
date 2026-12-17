@@ -1,0 +1,89 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-022",
+  "summary": "Report Python build provenance for nlp2cmd CLI",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-022/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/app2schema/cli.py",
+    "src/nlp2cmd/cli/main.py",
+    "src/nlp2cmd/cli/setup_tools.py",
+    "src/nlp2cmd/mcp/server.py",
+    "src/nlp2cmd/version_probe.py",
+    "tests/unit/test_version_probe.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "20124a7304c3cb24b7127c473db3406249de27c2",
+    "targetBranch": "main",
+    "outcome": "Report source commit and version, installation metadata, and local wheel byte parity through each existing console entry point.",
+    "nonGoals": [
+      "No release, runtime deployment, installer activation or change to governance ownership."
+    ],
+    "complexity": "L",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 6,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Use a standard-library version probe only when users request version details. Preserve the existing nlp2cmd version header and normal command paths.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/app2schema/cli.py",
+            "src/nlp2cmd/cli/main.py",
+            "src/nlp2cmd/cli/setup_tools.py",
+            "src/nlp2cmd/mcp/server.py",
+            "src/nlp2cmd/version_probe.py",
+            "tests/unit/test_version_probe.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the isolated report and option changes."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/unit/test_version_probe.py"
+        ],
+        "evidence": "project/ticket-022/README.md"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "uv build --wheel",
+          "wellman check"
+        ],
+        "evidence": "project/ticket-022/README.md"
+      }
+    ]
+  }
+}

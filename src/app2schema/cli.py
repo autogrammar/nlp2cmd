@@ -7,7 +7,16 @@ import click
 from app2schema.extract import extract_appspec_to_file, extract_schema_to_file
 
 
+def _print_version(ctx: click.Context, param: click.Parameter, value: bool) -> None:
+    if value and not ctx.resilient_parsing:
+        from nlp2cmd.version_probe import version_report
+
+        click.echo(version_report(ctx.info_name or "app2schema"))
+        ctx.exit()
+
+
 @click.command()
+@click.option("--version", is_flag=True, is_eager=True, expose_value=False, callback=_print_version)
 @click.argument("target")
 @click.option(
     "--type",
