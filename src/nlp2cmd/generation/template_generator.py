@@ -279,103 +279,109 @@ class TemplateGenerator:
     def _prepare_sql_entities(self, intent: str, entities: dict[str, Any]) -> dict[str, Any]:
         """Prepare SQL entities."""
         result = entities.copy()
-        
-        # Handle columns
-        if 'columns' in result:
-            columns = result['columns']
-            if isinstance(columns, list):
-                result['columns'] = ', '.join(columns)
-            elif isinstance(columns, str):
-                result['columns'] = columns
-            else:
-                result['columns'] = '*'
-        else:
-            result['columns'] = '*'
-        
-        # Normalize alternate entity key names
+        result['columns'] = self._normalize_sql_columns(result.get('columns'))
+        self._apply_sql_entity_aliases(result)
+        where_clause = self._build_sql_where(result)
+        order_clause = self._build_sql_order(result)
+        limit_clause = self._build_sql_limit(result)
+
+        if intent == 'select' and 'aggregation' in result:
+            self._apply_sql_select_aggregation(result)
+
+        result['where'] = where_clause
+        result['order'] = order_clause
+        result['limit'] = limit_clause
+        return result
+
+    def _normalize_sql_columns(self, columns: Any) -> str:
+        if isinstance(columns, list):
+            return ', '.join(columns)
+        if isinstance(columns, str):
+            return columns
+        return '*'
+
+    def _apply_sql_entity_aliases(self, result: dict[str, Any]) -> None:
         if 'filters' in result and 'where' not in result:
             result['where'] = result.pop('filters')
         if 'ordering' in result and 'order' not in result:
             result['order'] = result.pop('ordering')
 
-        # Initialize clauses
-        where_clause = ''
-        order_clause = ''
-        limit_clause = ''
+    def _build_sql_where(self, result: dict[str, Any]) -> str:
+        if 'where' not in result:
+            return ''
+        where = result['where']
+        if isinstance(where, list):
+            conditions = [
+                self._format_sql_filter(item)
+                for item in where
+                if isinstance(item, dict)
+            ]
+            return f" WHERE {' AND '.join(conditions)}" if conditions else ''
+        if isinstance(where, dict):
+            conditions = [
+                self._format_sql_assignment(field, value)
+                for field, value in where.items()
+            ]
+            return f" WHERE {' AND '.join(conditions)}" if conditions else ''
+        if isinstance(where, str) and where.strip():
+            return f" WHERE {where}"
+        return ''
 
-        # Handle WHERE clause (supports dict, list of filter dicts, or string)
-        if 'where' in result:
-            where = result['where']
-            if isinstance(where, list):
-                conditions = []
-                for f in where:
-                    if isinstance(f, dict):
-                        field = f.get('field', '')
-                        op = f.get('operator', '=')
-                        val = f.get('value', '')
-                        if isinstance(val, str):
-                            conditions.append(f"{field} {op} '{val}'")
-                        else:
-                            conditions.append(f"{field} {op} {val}")
-                if conditions:
-                    where_clause = f" WHERE {' AND '.join(conditions)}"
-            elif isinstance(where, dict):
-                conditions = []
-                for field, value in where.items():
-                    if isinstance(value, str):
-                        conditions.append(f"{field} = '{value}'")
-                    else:
-                        conditions.append(f"{field} = {value}")
-                if conditions:
-                    where_clause = f" WHERE {' AND '.join(conditions)}"
-            elif isinstance(where, str) and where.strip():
-                where_clause = f" WHERE {where}"
+    def _format_sql_filter(self, item: dict[str, Any]) -> str:
+        field = item.get('field', '')
+        op = item.get('operator', '=')
+        val = item.get('value', '')
+        if isinstance(val, str):
+            return f"{field} {op} '{val}'"
+        return f"{field} {op} {val}"
 
-        # Handle ORDER BY (supports list of ordering dicts, dict, or string)
-        if 'order' in result:
-            order = result['order']
-            if isinstance(order, list):
-                order_items = []
-                for item in order:
-                    if isinstance(item, dict):
-                        direction = item.get('direction', 'ASC').upper()
-                        order_items.append(f"{item.get('field', 'id')} {direction}")
-                    else:
-                        order_items.append(str(item))
-                if order_items:
-                    order_clause = f" ORDER BY {', '.join(order_items)}"
-            elif isinstance(order, dict):
-                order_clause = f" ORDER BY {order.get('column', 'id')} {order.get('direction', 'ASC').upper()}"
-            elif isinstance(order, str) and order.strip():
-                order_clause = f" ORDER BY {order}"
+    def _format_sql_assignment(self, field: Any, value: Any) -> str:
+        if isinstance(value, str):
+            return f"{field} = '{value}'"
+        return f"{field} = {value}"
 
-        # Handle LIMIT
-        if 'limit' in result:
-            limit = result['limit']
-            if isinstance(limit, (int, str)) and str(limit).isdigit():
-                limit_clause = f" LIMIT {limit}"
+    def _build_sql_order(self, result: dict[str, Any]) -> str:
+        if 'order' not in result:
+            return ''
+        order = result['order']
+        if isinstance(order, list):
+            items = [self._format_sql_order_item(item) for item in order]
+            return f" ORDER BY {', '.join(items)}" if items else ''
+        if isinstance(order, dict):
+            column = order.get('column', 'id')
+            direction = order.get('direction', 'ASC').upper()
+            return f" ORDER BY {column} {direction}"
+        if isinstance(order, str) and order.strip():
+            return f" ORDER BY {order}"
+        return ''
 
-        # Handle aggregation on select intent — redirect to COUNT/SUM/etc template
-        if intent == 'select' and 'aggregation' in result:
-            agg_map = {
-                'count': 'COUNT', 'policz': 'COUNT',
-                'sum': 'SUM', 'zsumuj': 'SUM',
-                'avg': 'AVG', 'średnia': 'AVG',
-                'min': 'MIN', 'max': 'MAX',
-            }
-            agg_fn = agg_map.get(str(result['aggregation']).lower(), 'COUNT')
-            cols = result.get('columns', '*')
-            if isinstance(cols, list):
-                cols = ', '.join(cols)
-            result['columns'] = f"{agg_fn}({cols})"
+    def _format_sql_order_item(self, item: Any) -> str:
+        if isinstance(item, dict):
+            direction = item.get('direction', 'ASC').upper()
+            return f"{item.get('field', 'id')} {direction}"
+        return str(item)
 
-        # Set final clauses
-        result['where'] = where_clause
-        result['order'] = order_clause
-        result['limit'] = limit_clause
+    def _build_sql_limit(self, result: dict[str, Any]) -> str:
+        if 'limit' not in result:
+            return ''
+        limit = result['limit']
+        if isinstance(limit, (int, str)) and str(limit).isdigit():
+            return f" LIMIT {limit}"
+        return ''
 
-        return result
-    
+    def _apply_sql_select_aggregation(self, result: dict[str, Any]) -> None:
+        agg_map = {
+            'count': 'COUNT', 'policz': 'COUNT',
+            'sum': 'SUM', 'zsumuj': 'SUM',
+            'avg': 'AVG', 'średnia': 'AVG',
+            'min': 'MIN', 'max': 'MAX',
+        }
+        agg_fn = agg_map.get(str(result['aggregation']).lower(), 'COUNT')
+        cols = result.get('columns', '*')
+        if isinstance(cols, list):
+            cols = ', '.join(cols)
+        result['columns'] = f"{agg_fn}({cols})"
+
     def _prepare_shell_entities(self, intent: str, entities: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
         """Prepare shell entities."""
         result = entities.copy()
