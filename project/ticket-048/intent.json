@@ -1,0 +1,71 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-048",
+  "summary": "Ignore __pycache__ under scripts/ (re-included by !scripts/**)",
+  "workstream": "governance",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-048/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    ".gitignore"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "e47a5cb39af50d41f7e5e93f4d0578f6d3e158ad",
+    "targetBranch": "main",
+    "outcome": "Bytecode caches written under scripts/ by test runs are ignored, so `git add -A` in a ticket worktree no longer stages .pyc files.",
+    "nonGoals": [
+      "No change to the governance unignore block otherwise."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 5,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Re-ignore scripts/**/__pycache__/ right after the `!scripts/**` negation that re-includes it.",
+      "components": [
+        {
+          "name": "governance",
+          "paths": [
+            ".gitignore"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "git check-ignore scripts/__pycache__/x.cpython-312.pyc"
+        ],
+        "evidence": "project/ticket-048/README.md"
+      }
+    ]
+  }
+}
