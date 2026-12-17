@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
-from .extractors import ExtractedSchema
+from .extractors import CommandSchema, ExtractedSchema
 from .python_extractors import PythonCodeExtractor
 from .script_extractors import MakefileExtractor, ShellScriptExtractor
 

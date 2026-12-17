@@ -21,6 +21,7 @@ from urllib.request import urlopen, Request
 
 from nlp2cmd.web_schema.site_explorer_page import SiteExplorerPageMixin
 from nlp2cmd.web_schema.site_explorer_types import (
+    _DEBUG,
     ARTICLE_KEYWORDS,
     BLOCKED_RESOURCE_PATTERNS,
     CONTACT_KEYWORDS,
@@ -457,7 +458,7 @@ class SiteExplorer(SiteExplorerPageMixin):
 
             # Fast-path: try common contact URLs first (cheap and often works even
             # when menu extraction fails or homepage blocks link discovery).
-            if content_type in ("contact", "form"):
+            if intent in ("contact", "form"):
                 try:
                     parsed_base = urlparse(url)
                     base = (
@@ -481,7 +482,7 @@ class SiteExplorer(SiteExplorerPageMixin):
                             page=page,
                             url=cand,
                             depth=0,
-                            intent=content_type,
+                            intent=intent,
                             explored_pages=explored_pages,
                             base_domain=urlparse(url).netloc,
                         )
@@ -638,7 +639,7 @@ class SiteExplorer(SiteExplorerPageMixin):
                             page=page,
                             url=link,
                             depth=1,
-                            intent=content_type,
+                            intent=intent,
                             explored_pages=explored_pages,
                             base_domain=urlparse(url).netloc,
                         )
@@ -659,7 +660,7 @@ class SiteExplorer(SiteExplorerPageMixin):
                             page=page,
                             url=link,
                             depth=1,
-                            intent=content_type,
+                            intent=intent,
                             explored_pages=explored_pages,
                             base_domain=urlparse(url).netloc,
                         )
