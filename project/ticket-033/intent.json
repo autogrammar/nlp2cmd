@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-033",
+  "summary": "Reduce DecisionRouter._load_config_from_data complexity with characterization tests",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-033/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/router/__init__.py",
+    "tests/unit/test_router_config_loader.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d7d3e3452d8e3c50aa5c354245c911dca5f791c3",
+    "targetBranch": "main",
+    "outcome": "DecisionRouter._load_config_from_data drops from cyclomatic complexity 34 to 3 by extracting candidate discovery, guarded JSON reading, list sanitization, threshold validation and intent-map application helpers with unchanged config semantics, pinned by 8 characterization tests.",
+    "nonGoals": [
+      "No behavior change in router config loading, sanitization or defaults.",
+      "No new runtime dependency.",
+      "No changes to routing decisions or intent-action default mappings."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 40,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep _load_config_from_data as the orchestration entry point and extract candidate lookup, guarded config reading and per-field application helpers preserving defaults on invalid input.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/router/__init__.py",
+            "tests/unit/test_router_config_loader.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit; the characterization tests also pass on the previous implementation."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_router_config_loader.py",
+          "python3 -m pytest -q tests/unit/test_router.py tests/unit/test_router_config_loader.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-033/README.md"
+      }
+    ]
+  }
+}
