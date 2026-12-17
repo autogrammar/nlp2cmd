@@ -1,0 +1,25 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-046",
+  "summary": "refactor(web_schema): split SiteExplorer _analyze_page heuristics (PLF-128)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-046/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/web_schema/site_explorer_page.py",
+    "tests/unit/test_site_explorer_page_legacy.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null
+}

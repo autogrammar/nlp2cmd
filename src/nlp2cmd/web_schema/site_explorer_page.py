@@ -63,197 +63,197 @@ class SiteExplorerPageMixin:
         except Exception as e:
             debug(f"Static fallback failed for {url}: {e}")
             return None
-    def _analyze_page(self, page: Any, url: str, console: Optional[Any] = None) -> PageInfo:
-        """Analyze a page for forms, iframes, and links."""
-        info = PageInfo(url=url)
+    JUNK_FIELD_NAMES = {"s", "q", "search", "query"}
+    CONTACT_DESC_WORDS = (
+        "email", "e-mail", "mail", "telefon", "phone", "wiadomo",
+        "message", "temat", "subject", "imi", "name",
+    )
+    LINK_SELECTOR_GROUPS = (
+        'nav a[href], header a[href], [role="navigation"] a[href]',
+        'footer a[href]',
+        'a[href]',
+    )
+    FILTERED_LINK_EXTENSIONS = ('.pdf', '.jpg', '.png', '.mp4')
 
+    @staticmethod
+    def _is_junk_desc(field_type: str, name: str, fid: str, placeholder: str, aria: str) -> bool:
+        ft = (field_type or "").strip().lower()
+        n = (name or "").strip().lower()
+        i = (fid or "").strip().lower()
+        p = (placeholder or "").strip().lower()
+        a = (aria or "").strip().lower()
+        hay = " ".join([n, i, p, a])
+        if ft == "search" or n in SiteExplorerPageMixin.JUNK_FIELD_NAMES:
+            return True
+        if "search" in hay or "szukaj" in hay or "wyszuki" in hay:
+            return True
+        if "cookie" in hay or "consent" in hay:
+            return True
+        if i.startswith("cky") or "cky" in hay:
+            return True
+        if i.startswith("cmplz") or "cmplz" in hay:
+            return True
+        if "captcha" in hay or "recaptcha" in hay or "g-recaptcha" in hay or "hcaptcha" in hay:
+            return True
+        if n.startswith("apbct__") or "cleantalk" in hay:
+            return True
+        if "comment" in hay or n in {"author", "email", "url"}:
+            return True
+        return False
+
+    @classmethod
+    def _is_contact_desc(cls, field_type: str, name: str, fid: str, placeholder: str, aria: str) -> bool:
+        ft = (field_type or "").strip().lower()
+        n = (name or "").strip().lower()
+        i = (fid or "").strip().lower()
+        p = (placeholder or "").strip().lower()
+        a = (aria or "").strip().lower()
+        hay = " ".join([n, i, p, a])
+        if cls._is_junk_desc(field_type, name, fid, placeholder, aria):
+            return False
+        if ft in {"email", "tel"}:
+            return True
+        if ft == "textarea":
+            return True
+        return any(part in hay for part in cls.CONTACT_DESC_WORDS)
+
+    @staticmethod
+    def _set_title(page: Any, info: PageInfo) -> None:
         try:
             info.title = page.title() or ""
         except Exception:
             pass
 
-        # Look for forms/fields
+    @staticmethod
+    def _load_form_fields(page: Any, info: PageInfo) -> tuple[Any, Any]:
         try:
             inputs = page.query_selector_all('input:not([type="hidden"])')
             textareas = page.query_selector_all('textarea')
             selects = page.query_selector_all('select')
-
             info.form_count = len(inputs) + len(textareas) + len(selects)
             info.has_form = info.form_count > 0
+            return inputs, textareas
         except Exception:
-            inputs = []
-            textareas = []
-            selects = []
             info.form_count = 0
             info.has_form = False
+            return [], []
 
-        # Compute contact-like vs junk fields for contact intent.
-        # This helps avoid false positives (search boxes, cookie consent toggles,
-        # comment forms, captcha-only pages).
+    @staticmethod
+    def _field_nodes(inputs: Any, textareas: Any) -> list[Any]:
+        field_nodes = []
         try:
-            field_nodes = []
-            try:
-                field_nodes.extend(inputs[:30])
-            except Exception:
-                field_nodes.extend(inputs)
-            try:
-                field_nodes.extend(textareas[:15])
-            except Exception:
-                field_nodes.extend(textareas)
+            field_nodes.extend(inputs[:30])
+        except Exception:
+            field_nodes.extend(inputs)
+        try:
+            field_nodes.extend(textareas[:15])
+        except Exception:
+            field_nodes.extend(textareas)
+        return field_nodes
 
-            def _is_junk_desc(field_type: str, name: str, fid: str, placeholder: str, aria: str) -> bool:
-                ft = (field_type or "").strip().lower()
-                n = (name or "").strip().lower()
-                i = (fid or "").strip().lower()
-                p = (placeholder or "").strip().lower()
-                a = (aria or "").strip().lower()
-                hay = " ".join([n, i, p, a])
+    @staticmethod
+    def _field_attributes(node: Any) -> tuple[str, Any, str, str, str, str]:
+        try:
+            tag = (node.evaluate('el => el.tagName.toLowerCase()') or "").strip().lower()
+        except Exception:
+            tag = ""
+        try:
+            ftype = node.get_attribute('type') or ("textarea" if tag == "textarea" else "text")
+        except Exception:
+            ftype = "text"
+        try:
+            name = node.get_attribute('name') or ""
+        except Exception:
+            name = ""
+        try:
+            fid = node.get_attribute('id') or ""
+        except Exception:
+            fid = ""
+        try:
+            placeholder = node.get_attribute('placeholder') or ""
+        except Exception:
+            placeholder = ""
+        try:
+            aria = node.get_attribute('aria-label') or ""
+        except Exception:
+            aria = ""
+        return str(ftype), name, fid, placeholder, aria, tag
 
-                if ft == "search" or n in {"s", "q", "search", "query"}:
-                    return True
-                if "search" in hay or "szukaj" in hay or "wyszuki" in hay:
-                    return True
-
-                if "cookie" in hay or "consent" in hay:
-                    return True
-                if i.startswith("cky") or "cky" in hay:
-                    return True
-                if i.startswith("cmplz") or "cmplz" in hay:
-                    return True
-
-                if "captcha" in hay or "recaptcha" in hay or "g-recaptcha" in hay or "hcaptcha" in hay:
-                    return True
-
-                if n.startswith("apbct__") or "cleantalk" in hay:
-                    return True
-
-                if "comment" in hay or n in {"author", "email", "url"}:
-                    return True
-
-                return False
-
-            def _is_contact_desc(field_type: str, name: str, fid: str, placeholder: str, aria: str) -> bool:
-                ft = (field_type or "").strip().lower()
-                n = (name or "").strip().lower()
-                i = (fid or "").strip().lower()
-                p = (placeholder or "").strip().lower()
-                a = (aria or "").strip().lower()
-                hay = " ".join([n, i, p, a])
-
-                if _is_junk_desc(field_type, name, fid, placeholder, aria):
-                    return False
-
-                if ft in {"email", "tel"}:
-                    return True
-                if ft == "textarea":
-                    return True
-
-                tokens = [
-                    "email",
-                    "e-mail",
-                    "mail",
-                    "telefon",
-                    "phone",
-                    "wiadomo",
-                    "message",
-                    "temat",
-                    "subject",
-                    "imi",
-                    "name",
-                ]
-                return any(t in hay for t in tokens)
-
-            for node in field_nodes:
-                try:
-                    tag = (node.evaluate('el => el.tagName.toLowerCase()') or "").strip().lower()
-                except Exception:
-                    tag = ""
-                try:
-                    ftype = (node.get_attribute('type') or ("textarea" if tag == "textarea" else "text"))
-                except Exception:
-                    ftype = "text"
-                try:
-                    name = node.get_attribute('name') or ""
-                except Exception:
-                    name = ""
-                try:
-                    fid = node.get_attribute('id') or ""
-                except Exception:
-                    fid = ""
-                try:
-                    placeholder = node.get_attribute('placeholder') or ""
-                except Exception:
-                    placeholder = ""
-                try:
-                    aria = node.get_attribute('aria-label') or ""
-                except Exception:
-                    aria = ""
-
-                if _is_junk_desc(str(ftype), name, fid, placeholder, aria):
+    def _count_field_categories(self, info: PageInfo, inputs: Any, textareas: Any) -> None:
+        try:
+            for node in self._field_nodes(inputs, textareas):
+                ftype, name, fid, placeholder, aria, _tag = self._field_attributes(node)
+                if self._is_junk_desc(ftype, name, fid, placeholder, aria):
                     info.junk_field_count += 1
-                if _is_contact_desc(str(ftype), name, fid, placeholder, aria):
+                if self._is_contact_desc(ftype, name, fid, placeholder, aria):
                     info.contact_field_count += 1
         except Exception:
             pass
-        
-        # Check for forms inside iframes (common for contact widgets)
-        if not info.has_form:
-            try:
-                iframes = page.query_selector_all('iframe')
-                for i, iframe in enumerate(iframes[:3]):  # Check first 3 iframes
-                    try:
-                        frame = iframe.content_frame()
-                        if frame:
-                            # Count inputs in iframe
-                            iframe_inputs = frame.query_selector_all('input:not([type="hidden"])')
-                            iframe_textareas = frame.query_selector_all('textarea')
-                            if len(iframe_inputs) > 0 or len(iframe_textareas) > 0:
-                                info.has_form = True
-                                info.form_count += len(iframe_inputs) + len(iframe_textareas)
-                                break
-                    except Exception:
-                        continue
-            except Exception:
-                pass
-        
-        # Score page based on content
-        info.score = self._score_page(page, url, info)
-        
-        # Extract links for further exploration
+
+    @staticmethod
+    def _apply_iframe_form_counts(page: Any, info: PageInfo) -> None:
+        if info.has_form:
+            return
         try:
-            selector_groups = [
-                'nav a[href], header a[href], [role="navigation"] a[href]',
-                'footer a[href]',
-                'a[href]',
-            ]
-            for sel in selector_groups:
-                links = page.query_selector_all(sel)
+            iframes = page.query_selector_all('iframe')
+            for iframe in iframes[:3]:
+                try:
+                    frame = iframe.content_frame()
+                    if frame:
+                        iframe_inputs = frame.query_selector_all('input:not([type="hidden"])')
+                        iframe_textareas = frame.query_selector_all('textarea')
+                        if len(iframe_inputs) > 0 or len(iframe_textareas) > 0:
+                            info.has_form = True
+                            info.form_count += len(iframe_inputs) + len(iframe_textareas)
+                            break
+                except Exception:
+                    continue
+        except Exception:
+            pass
+
+    def _extract_same_domain_links(self, page: Any, url: str, info: PageInfo) -> None:
+        try:
+            page_netloc = urlparse(url).netloc
+            for selector in self.LINK_SELECTOR_GROUPS:
+                links = page.query_selector_all(selector)
                 for link in links:
                     try:
                         href = link.get_attribute('href')
-                        if href:
-                            absolute_url = urljoin(url, href)
-                            parsed = urlparse(absolute_url)
-                            if parsed.netloc == urlparse(url).netloc:
-                                if not any(absolute_url.endswith(ext) for ext in ['.pdf', '.jpg', '.png', '.mp4']):
-                                    info.links.append(absolute_url)
+                        if not href:
+                            continue
+                        absolute_url = urljoin(url, href)
+                        if urlparse(absolute_url).netloc != page_netloc:
+                            continue
+                        if any(absolute_url.endswith(ext) for ext in self.FILTERED_LINK_EXTENSIONS):
+                            continue
+                        info.links.append(absolute_url)
                     except Exception:
                         continue
         except Exception:
             pass
-        
-        # Remove duplicates but preserve order
+
+    def _dedupe_links(self, links: list[str]) -> list[str]:
         seen = set()
         unique_links = []
-        for link in info.links:
+        for link in links:
             normalized = self._normalize_url(link)
             if normalized not in seen:
                 seen.add(normalized)
                 unique_links.append(normalized)
-        info.links = unique_links[:10]  # Limit links
-        
+        return unique_links[:10]
+
+    def _analyze_page(self, page: Any, url: str, console: Optional[Any] = None) -> PageInfo:
+        """Analyze a page for forms, iframes, and links."""
+        info = PageInfo(url=url)
+        self._set_title(page, info)
+        inputs, textareas = self._load_form_fields(page, info)
+        self._count_field_categories(info, inputs, textareas)
+        self._apply_iframe_form_counts(page, info)
+        info.score = self._score_page(page, url, info)
+        self._extract_same_domain_links(page, url, info)
+        info.links = self._dedupe_links(info.links)
         return info
-    
+
     def _analyze_page_dispatch(self, page: Any, url: str, console: Optional[Any] = None) -> PageInfo:
         """New page analysis using modular PageAnalyzer.
         
