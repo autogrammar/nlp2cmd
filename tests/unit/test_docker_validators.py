@@ -129,3 +129,51 @@ class TestDockerValidator:
         """Test Docker label validation."""
         result = validator.validate("docker run --label=app=web nginx")
         assert result.is_valid
+
+
+class TestDockerValidatorCharacterization:
+    """Exact message and ordering characterization for split rule helpers."""
+
+    @pytest.fixture
+    def validator(self) -> DockerValidator:
+        return DockerValidator()
+
+    def test_non_docker_exact_messages(self, validator):
+        result = validator.validate("ls -la")
+        assert result.errors == ["Not a docker command"]
+        assert result.warnings == []
+        assert result.suggestions == ["Prefix the command with 'docker' or provide a Dockerfile"]
+
+    def test_dockerfile_without_tag_false_positive_is_valid(self, validator):
+        result = validator.validate("FROM python:3.12\nCMD echo hi")
+        assert result.is_valid is True
+        assert result.errors == [] and result.warnings == [] and result.suggestions == []
+
+    def test_error_order_ports_then_image(self, validator):
+        result = validator.validate("docker run -p 99999:80 invalid@image")
+        assert result.errors == ["Invalid port: 99999", "Invalid image name: invalid@image"]
+        assert result.is_valid is False
+
+    def test_warning_and_suggestion_order(self, validator):
+        result = validator.validate("docker run --user root --privileged --network host -v /etc: -v /var/run/docker.sock nginx")
+        assert result.warnings == [
+            "Running container as root user",
+            "Privileged mode grants full host access",
+            "Host network bypasses network isolation",
+            "Dangerous volume mount: -v /etc:",
+            "Docker socket mount detected",
+            "Docker socket mount detected",
+        ]
+        assert result.suggestions == ["Consider using specific capabilities instead"]
+        tag = validator.validate("docker run nginx")
+        assert tag.warnings == ["Image 'nginx' has no tag, using :latest"]
+        assert tag.suggestions == ["Specify explicit image tag for reproducibility"]
+
+    def test_build_context_and_force_remove_order(self, validator):
+        build = validator.validate("docker build /")
+        assert build.warnings == ["Build context is root directory"]
+        assert build.suggestions == ["Use a narrower build context than '/'"]
+        rm = validator.validate("docker rm -f container")
+        assert rm.warnings == ["Force removal detected (-f/--force)"]
+        kill = validator.validate("docker kill container")
+        assert kill.warnings == ["docker kill sends SIGKILL immediately"]
