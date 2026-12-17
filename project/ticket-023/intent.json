@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-023",
+  "summary": "Retire pfix from the uv lockfile",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-023/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "uv.lock"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "ce9c90c828bfde109261ad17b94b7defc48f90a3",
+    "targetBranch": "main",
+    "outcome": "uv.lock matches pyproject.toml after the pfix retirement, and nlp2cmd no longer declares pfix.",
+    "nonGoals": [
+      "No dependency upgrades: the lock is regenerated without --upgrade.",
+      "pfix stays where clickmd and testql require it; those packages are not owned here.",
+      "Globally ignored koru.yaml and generated summaries are not edited."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Regenerate the lockfile from the unchanged pyproject.toml in the sibling-repository layout that the relative uv sources require.",
+      "components": [
+        {
+          "name": "integration",
+          "paths": [
+            "uv.lock"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert uv.lock to its previous revision; pyproject.toml is unchanged."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "uv lock --check"
+        ],
+        "evidence": "project/ticket-023/README.md"
+      }
+    ]
+  }
+}
