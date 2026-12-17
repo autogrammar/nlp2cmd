@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-032",
+  "summary": "Reduce ShellValidator.validate complexity with characterization tests",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-032/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/validators/shell_validator.py",
+    "tests/unit/test_shell_validators.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "6857fc0a87f872b8f68c44bf877cf313d4c89515",
+    "targetBranch": "main",
+    "outcome": "ShellValidator.validate drops from cyclomatic complexity 31 to 1 by delegating danger, sudo, wildcard, pipe, eval, injection, permission, kill, system-path, background and traversal checks to private helpers with unchanged messages, casing and violation ordering, pinned by 14 new characterization tests (20 cases).",
+    "nonGoals": [
+      "No behavior change in ShellValidator messages, ordering or case-sensitivity quirks.",
+      "No new runtime dependency.",
+      "No changes to SyntaxValidator or other validators."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 40,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep validate as the ordered orchestrator and extract one private check helper per rule while preserving error/warning/suggestion ordering and syntax checks last.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/validators/shell_validator.py",
+            "tests/unit/test_shell_validators.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit; the characterization tests also pass on the previous implementation."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_shell_validators.py",
+          "python3 -m pytest -q tests/unit/test_shell_validators.py tests/unit/test_transform_validator_factory.py tests/iterative/test_iter_6_7_structured.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-032/README.md"
+      }
+    ]
+  }
+}
