@@ -46,6 +46,104 @@ class FormData:
     submit_selector: Optional[str] = None
 
 
+_TEXT_INPUT_SELECTOR = 'input:not([type="hidden"]):not([type="submit"]):not([type="button"])'
+
+_CSS_PATH_SCRIPT = """(node) => {
+                        function esc(s){
+                            try { return CSS && CSS.escape ? CSS.escape(s) : s; } catch(e) { return s; }
+                        }
+                        if (!node || !node.ownerDocument) return null;
+                        if (node.id) return '#' + esc(node.id);
+                        const parts = [];
+                        let el = node;
+                        while (el && el.nodeType === 1 && el.tagName && el.tagName.toLowerCase() !== 'html') {
+                            let selector = el.tagName.toLowerCase();
+                            if (el.classList && el.classList.length) {
+                                const cls = Array.from(el.classList).slice(0, 2).map(c => '.' + esc(c)).join('');
+                                if (cls) selector += cls;
+                            }
+                            const parent = el.parentElement;
+                            if (parent) {
+                                const siblings = Array.from(parent.children).filter(c => c.tagName === el.tagName);
+                                if (siblings.length > 1) {
+                                    const idx = siblings.indexOf(el) + 1;
+                                    selector += `:nth-of-type(${idx})`;
+                                }
+                            }
+                            parts.unshift(selector);
+                            el = parent;
+                        }
+                        return parts.length ? parts.join(' > ') : null;
+                    }"""
+
+
+def _query_all_or_empty(root, selector: str) -> list:
+    try:
+        return root.query_selector_all(selector)
+    except Exception:
+        return []
+
+
+def _css_path(el) -> Optional[str]:
+    """Structural CSS path of an element, or None when it cannot be computed."""
+    try:
+        return el.evaluate(_CSS_PATH_SCRIPT)
+    except Exception:
+        return None
+
+
+def _label_for(page, element_id: Optional[str]) -> Optional[str]:
+    """Text of the <label for=...> of an element; lookup errors propagate."""
+    if not element_id:
+        return None
+    label_elem = page.query_selector(f'label[for="{element_id}"]')
+    return label_elem.inner_text().strip() if label_elem else None
+
+
+def _first_selector(*candidates: tuple[Optional[str], str]) -> Optional[str]:
+    """Selector of the first candidate whose attribute value is set."""
+    for value, selector in candidates:
+        if value:
+            return selector
+    return None
+
+
+def _text_field_selector(el, name: Optional[str], inp_id: Optional[str]) -> Optional[str]:
+    if inp_id:
+        return f'#{inp_id}'
+    if not name:
+        return _css_path(el)
+    # Prefer a tag-specific selector when possible
+    try:
+        tag = el.evaluate('e => e.tagName.toLowerCase()')
+    except Exception:
+        tag = None
+    return f'textarea[name="{name}"]' if tag == 'textarea' else f'input[name="{name}"]'
+
+
+def _append_text_field(page, fields: list[FormField], *, el, field_type: str, name: Optional[str],
+                       inp_id: Optional[str], placeholder: Optional[str], required: bool) -> None:
+    """Append an input/textarea field; a failed label lookup leaves the label empty."""
+    try:
+        label = _label_for(page, inp_id)
+    except Exception:
+        label = None
+    selector = _text_field_selector(el, name, inp_id)
+    if not selector:
+        return
+    fields.append(
+        FormField(
+            selector=selector,
+            field_type=field_type,
+            name=name,
+            id=inp_id,
+            label=label,
+            placeholder=placeholder,
+            required=required,
+        )
+    )
+
+
 class FormHandler:
     """
     Handles form detection and interactive filling.
@@ -82,168 +180,51 @@ class FormHandler:
             List of FormField objects
         """
         fields: list[FormField] = []
-
-        def _css_path(el) -> Optional[str]:
-            try:
-                return el.evaluate(
-                    """(node) => {
-                        function esc(s){
-                            try { return CSS && CSS.escape ? CSS.escape(s) : s; } catch(e) { return s; }
-                        }
-                        if (!node || !node.ownerDocument) return null;
-                        if (node.id) return '#' + esc(node.id);
-                        const parts = [];
-                        let el = node;
-                        while (el && el.nodeType === 1 && el.tagName && el.tagName.toLowerCase() !== 'html') {
-                            let selector = el.tagName.toLowerCase();
-                            if (el.classList && el.classList.length) {
-                                const cls = Array.from(el.classList).slice(0, 2).map(c => '.' + esc(c)).join('');
-                                if (cls) selector += cls;
-                            }
-                            const parent = el.parentElement;
-                            if (parent) {
-                                const siblings = Array.from(parent.children).filter(c => c.tagName === el.tagName);
-                                if (siblings.length > 1) {
-                                    const idx = siblings.indexOf(el) + 1;
-                                    selector += `:nth-of-type(${idx})`;
-                                }
-                            }
-                            parts.unshift(selector);
-                            el = parent;
-                        }
-                        return parts.length ? parts.join(' > ') : null;
-                    }"""
-                )
-            except Exception:
-                return None
-
-        def _add_field(*, el, field_type: str, name: Optional[str], inp_id: Optional[str], placeholder: Optional[str], required: bool) -> None:
-            label = None
-            try:
-                if inp_id:
-                    label_elem = page.query_selector(f'label[for="{inp_id}"]')
-                    if label_elem:
-                        label = label_elem.inner_text().strip()
-            except Exception:
-                label = None
-
-            selector: Optional[str] = None
-            if inp_id:
-                selector = f'#{inp_id}'
-            elif name:
-                # Prefer tag-specific selector when possible
-                tag = None
-                try:
-                    tag = el.evaluate('e => e.tagName.toLowerCase()')
-                except Exception:
-                    tag = None
-                if tag == 'textarea':
-                    selector = f'textarea[name="{name}"]'
-                else:
-                    selector = f'input[name="{name}"]'
-            else:
-                selector = _css_path(el)
-
-            if not selector:
-                return
-
-            fields.append(
-                FormField(
-                    selector=selector,
-                    field_type=field_type,
-                    name=name,
-                    id=inp_id,
-                    label=label,
-                    placeholder=placeholder,
-                    required=required,
-                )
-            )
-        
         # Prefer scanning inside <form> first (helps avoid picking site-wide search inputs).
-        try:
-            forms = page.query_selector_all('form')
-        except Exception:
-            forms = []
-
-        if forms:
-            try:
-                self._print_yaml({"status": "forms_total", "count": len(forms)})
-            except Exception:
-                pass
-
-            for f in forms[:10]:
-                try:
-                    inputs = f.query_selector_all('input:not([type="hidden"]):not([type="submit"]):not([type="button"])')
-                except Exception:
-                    inputs = []
-                for inp in inputs:
-                    try:
-                        inp_type = inp.get_attribute('type') or 'text'
-                        name = inp.get_attribute('name')
-                        inp_id = inp.get_attribute('id')
-                        placeholder = inp.get_attribute('placeholder')
-                        required = inp.get_attribute('required') is not None
-
-                        self._print_yaml(
-                            {
-                                "status": "form_input_detected",
-                                "type": inp_type,
-                                "name": name,
-                                "id": inp_id,
-                                "placeholder": placeholder,
-                            }
-                        )
-
-                        _add_field(
-                            el=inp,
-                            field_type=inp_type,
-                            name=name,
-                            inp_id=inp_id,
-                            placeholder=placeholder,
-                            required=required,
-                        )
-                    except Exception:
-                        continue
-
-                try:
-                    textareas = f.query_selector_all('textarea')
-                except Exception:
-                    textareas = []
-                for ta in textareas:
-                    try:
-                        name = ta.get_attribute('name')
-                        ta_id = ta.get_attribute('id')
-                        placeholder = ta.get_attribute('placeholder')
-                        required = ta.get_attribute('required') is not None
-
-                        self._print_yaml(
-                            {
-                                "status": "form_textarea_detected",
-                                "name": name,
-                                "id": ta_id,
-                                "placeholder": placeholder,
-                            }
-                        )
-
-                        _add_field(
-                            el=ta,
-                            field_type='textarea',
-                            name=name,
-                            inp_id=ta_id,
-                            placeholder=placeholder,
-                            required=required,
-                        )
-                    except Exception:
-                        continue
+        self._scan_forms(page, fields)
 
         # Debug: Show all input fields found
         all_inputs = page.query_selector_all('input')
         self._print_yaml({"status": "form_inputs_total", "count": len(all_inputs)})
-        
-        # Detect input fields
-        inputs = page.query_selector_all('input:not([type="hidden"]):not([type="submit"]):not([type="button"])')
+
+        inputs = page.query_selector_all(_TEXT_INPUT_SELECTOR)
         self._print_yaml({"status": "form_inputs_visible", "count": len(inputs)})
-        
+        self._scan_inputs(page, inputs, fields)
+
+        textareas = page.query_selector_all('textarea')
+        self._print_yaml({"status": "form_textareas", "count": len(textareas)})
+        self._scan_textareas(page, textareas, fields)
+
+        # Contenteditable divs (often used as rich text editors)
+        content_editables = page.query_selector_all('[contenteditable="true"]')
+        self._print_yaml({"status": "form_contenteditable", "count": len(content_editables)})
+        self._scan_content_editables(page, content_editables, fields)
+
+        # Divs with form-like attributes (common in custom form builders)
+        div_inputs = page.query_selector_all('div[role="textbox"], div[data-input], div[data-field]')
+        self._print_yaml({"status": "form_div_inputs", "count": len(div_inputs)})
+        self._scan_div_inputs(div_inputs, fields)
+
+        self._scan_selects(page, page.query_selector_all('select'), fields)
+        return fields
+
+    def _scan_forms(self, page, fields: list[FormField]) -> None:
+        """Collect inputs and textareas inside the first ten <form> elements."""
+        try:
+            forms = page.query_selector_all('form')
+        except Exception:
+            forms = []
+        if not forms:
+            return
+        try:
+            self._print_yaml({"status": "forms_total", "count": len(forms)})
+        except Exception:
+            pass
+        for form in forms[:10]:
+            self._scan_inputs(page, _query_all_or_empty(form, _TEXT_INPUT_SELECTOR), fields)
+            self._scan_textareas(page, _query_all_or_empty(form, 'textarea'), fields)
+
+    def _scan_inputs(self, page, inputs, fields: list[FormField]) -> None:
         for inp in inputs:
             try:
                 inp_type = inp.get_attribute('type') or 'text'
@@ -251,8 +232,6 @@ class FormHandler:
                 inp_id = inp.get_attribute('id')
                 placeholder = inp.get_attribute('placeholder')
                 required = inp.get_attribute('required') is not None
-                
-                # Debug output
                 self._print_yaml(
                     {
                         "status": "form_input_detected",
@@ -262,30 +241,18 @@ class FormHandler:
                         "placeholder": placeholder,
                     }
                 )
-                
-                _add_field(
-                    el=inp,
-                    field_type=inp_type,
-                    name=name,
-                    inp_id=inp_id,
-                    placeholder=placeholder,
-                    required=required,
-                )
+                _append_text_field(page, fields, el=inp, field_type=inp_type, name=name,
+                                   inp_id=inp_id, placeholder=placeholder, required=required)
             except Exception:
                 continue
-        
-        # Detect textareas
-        textareas = page.query_selector_all('textarea')
-        self._print_yaml({"status": "form_textareas", "count": len(textareas)})
-        
+
+    def _scan_textareas(self, page, textareas, fields: list[FormField]) -> None:
         for ta in textareas:
             try:
                 name = ta.get_attribute('name')
                 ta_id = ta.get_attribute('id')
                 placeholder = ta.get_attribute('placeholder')
                 required = ta.get_attribute('required') is not None
-                
-                # Debug output
                 self._print_yaml(
                     {
                         "status": "form_textarea_detected",
@@ -294,51 +261,24 @@ class FormHandler:
                         "placeholder": placeholder,
                     }
                 )
-                
-                _add_field(
-                    el=ta,
-                    field_type='textarea',
-                    name=name,
-                    inp_id=ta_id,
-                    placeholder=placeholder,
-                    required=required,
-                )
+                _append_text_field(page, fields, el=ta, field_type='textarea', name=name,
+                                   inp_id=ta_id, placeholder=placeholder, required=required)
             except Exception:
                 continue
-        
-        # Detect contenteditable divs (often used as rich text editors)
-        content_editables = page.query_selector_all('[contenteditable="true"]')
-        self._print_yaml({"status": "form_contenteditable", "count": len(content_editables)})
-        
-        for ce in content_editables:
+
+    def _scan_content_editables(self, page, elements, fields: list[FormField]) -> None:
+        for ce in elements:
             try:
                 ce_id = ce.get_attribute('id')
                 ce_class = ce.get_attribute('class')
-                
-                # Debug output
-                self._print_yaml(
-                    {
-                        "status": "form_contenteditable_detected",
-                        "id": ce_id,
-                        "class": ce_class,
-                    }
-                )
-                
-                # Try to find label by looking for preceding text or label
-                label = None
-                if ce_id:
-                    label_elem = page.query_selector(f'label[for="{ce_id}"]')
-                    if label_elem:
-                        label = label_elem.inner_text().strip()
-                
-                # Generate selector
+                self._print_yaml({"status": "form_contenteditable_detected", "id": ce_id, "class": ce_class})
+                label = _label_for(page, ce_id)
                 if ce_id:
                     selector = f'#{ce_id}'
                 elif ce_class:
                     selector = f'.{ce_class.replace(" ", ".")}'
                 else:
                     continue
-                
                 fields.append(FormField(
                     selector=selector,
                     field_type='contenteditable',
@@ -350,39 +290,29 @@ class FormHandler:
                 ))
             except Exception:
                 continue
-        
-        # Detect divs with form-like attributes (common in custom form builders)
-        div_inputs = page.query_selector_all('div[role="textbox"], div[data-input], div[data-field]')
-        self._print_yaml({"status": "form_div_inputs", "count": len(div_inputs)})
-        
-        for div in div_inputs:
+
+    def _scan_div_inputs(self, elements, fields: list[FormField]) -> None:
+        for div in elements:
             try:
                 div_id = div.get_attribute('id')
-                div_role = div.get_attribute('role')
                 data_input = div.get_attribute('data-input')
                 data_field = div.get_attribute('data-field')
-                
-                # Debug output
                 self._print_yaml(
                     {
                         "status": "form_div_input_detected",
                         "id": div_id,
-                        "role": div_role,
+                        "role": div.get_attribute('role'),
                         "data_input": data_input,
                         "data_field": data_field,
                     }
                 )
-                
-                # Generate selector
-                if div_id:
-                    selector = f'#{div_id}'
-                elif data_input:
-                    selector = f'[data-input="{data_input}"]'
-                elif data_field:
-                    selector = f'[data-field="{data_field}"]'
-                else:
+                selector = _first_selector(
+                    (div_id, f'#{div_id}'),
+                    (data_input, f'[data-input="{data_input}"]'),
+                    (data_field, f'[data-field="{data_field}"]'),
+                )
+                if selector is None:
                     continue
-                
                 fields.append(FormField(
                     selector=selector,
                     field_type='div-input',
@@ -394,39 +324,19 @@ class FormHandler:
                 ))
             except Exception:
                 continue
-        
-        # Detect selects
-        selects = page.query_selector_all('select')
-        
+
+    @staticmethod
+    def _scan_selects(page, selects, fields: list[FormField]) -> None:
         for sel in selects:
             try:
                 name = sel.get_attribute('name')
                 sel_id = sel.get_attribute('id')
                 required = sel.get_attribute('required') is not None
-                
-                # Get options
-                options = []
-                option_elems = sel.query_selector_all('option')
-                for opt in option_elems:
-                    opt_text = opt.inner_text().strip()
-                    if opt_text:
-                        options.append(opt_text)
-                
-                # Try to find label
-                label = None
-                if sel_id:
-                    label_elem = page.query_selector(f'label[for="{sel_id}"]')
-                    if label_elem:
-                        label = label_elem.inner_text().strip()
-                
-                # Generate selector
-                if sel_id:
-                    selector = f'#{sel_id}'
-                elif name:
-                    selector = f'select[name="{name}"]'
-                else:
+                options = [text for text in (opt.inner_text().strip() for opt in sel.query_selector_all('option')) if text]
+                label = _label_for(page, sel_id)
+                selector = _first_selector((sel_id, f'#{sel_id}'), (name, f'select[name="{name}"]'))
+                if selector is None:
                     continue
-                
                 fields.append(FormField(
                     selector=selector,
                     field_type='select',
@@ -438,9 +348,7 @@ class FormHandler:
                 ))
             except Exception:
                 continue
-        
-        return fields
-    
+
     def detect_submit_button(self, page, data_loader: Optional[FormDataLoader] = None) -> Optional[str]:
         """Detect form submit button."""
         loader = data_loader or FormDataLoader()
