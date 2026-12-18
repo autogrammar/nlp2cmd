@@ -1,0 +1,98 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-078",
+  "summary": "Include source test inputs and verify nlp2cmd 1.1.29 (PLF-146)",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-078/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/information/maintenance-summary-20261218.md",
+    "pyproject.toml"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "ff6e0fb93bda6a5ab0f7ef56dd0e63505cd6340c",
+    "targetBranch": "main",
+    "outcome": "PLF-146 / #95. Verify the 1.1.29 distribution without publishing it. Supply the reference schema and the versioned example initializer to source-archive tests. Update the existing repository maintenance summary with the fixes, evidence and unresolved work.",
+    "nonGoals": [
+      "No release tag, registry upload, cleanup, protected configuration or ownership changes.",
+      "Keep standard pins, dependency constraints and unrelated archive exclusions unchanged."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 65,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 2,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Preserve the accepted version and dependency resolution. Include precisely the two reference files needed by tests in the source archive, verify direct and archive-built wheels and update the indexed maintenance document.",
+      "components": [
+        {
+          "name": "distribution",
+          "paths": [
+            "pyproject.toml"
+          ]
+        },
+        {
+          "name": "evidence",
+          "paths": [
+            "docs/information/maintenance-summary-20261218.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this packaging change in a reviewed PR. Preserve the prior maintenance findings and record any corrected results in a new revision."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m build --no-isolation --outdir \"$DIST\"",
+          "python -IB scripts/check_installed_wheel.py \"$WHEEL\" \"$EMPTY_RUN_DIR\""
+        ],
+        "evidence": "Check the narrow integration ownership and confirm that PLF-108 remains separate. Verify VERSION, project version and the local distribution entry in uv.lock without changing the dependency resolution."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m build --no-isolation --outdir \"$DIST\"",
+          "python -IB scripts/check_installed_wheel.py \"$WHEEL\" \"$EMPTY_RUN_DIR\""
+        ],
+        "evidence": "Build the source and wheel distributions, verify package contents and run the installed wheel and CLI checks in fresh Python 3.11 and 3.12 environments. Compare plan fingerprints and exercise the source archive tests."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "python -m build --no-isolation --outdir \"$DIST\"",
+          "python -IB scripts/check_installed_wheel.py \"$WHEEL\" \"$EMPTY_RUN_DIR\"",
+          "./project/governance-check.sh",
+          "wellman check --json"
+        ],
+        "evidence": "Update the canonical maintenance summary in Polish with PLF-147 through PLF-151, linked changes, test results and outstanding decisions. Validate the documentation, index and governance."
+      }
+    ]
+  }
+}
