@@ -1,0 +1,82 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-064",
+  "summary": "Call local LLMs with the declared HTTP client (PLF-152)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-064/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/automation/action_planner.py",
+    "src/nlp2cmd/automation/shape_planner.py",
+    "src/nlp2cmd/canvas_planner/llm_client.py",
+    "src/nlp2cmd/cli/commands/doctor.py",
+    "src/nlp2cmd/generation/evolutionary_cache.py",
+    "tests/unit/test_llm_calls_without_requests.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d913573d0671a60f64443feaf521fb9e5e019b71",
+    "targetBranch": "main",
+    "outcome": "Local LLM calls and the evolutionary cache work in a clean install (PLF-152).",
+    "nonGoals": [
+      "No new dependency and no change to prompts, models or timeouts.",
+      "The optional aiohttp import in skills/search is not changed."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 6,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Use httpx, which pyproject.toml already declares, for every call that used the undeclared requests package.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/generation/evolutionary_cache.py",
+            "src/nlp2cmd/automation/shape_planner.py",
+            "src/nlp2cmd/automation/action_planner.py",
+            "src/nlp2cmd/canvas_planner/llm_client.py",
+            "src/nlp2cmd/cli/commands/doctor.py",
+            "tests/unit/test_llm_calls_without_requests.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_llm_calls_without_requests.py"
+        ],
+        "evidence": "project/ticket-064/README.md"
+      }
+    ]
+  }
+}

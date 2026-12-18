@@ -1080,15 +1080,11 @@ class ActionPlanner:
             return self._parse_llm_response(query, resp.json().get("response", ""))
 
     def _call_llm_sync(self, query: str) -> Optional[ActionPlan]:
-        """Synchronous LLM call via requests."""
-        try:
-            import requests
-        except ImportError:
-            log.debug("requests not available for sync LLM call")
-            return None
+        """Synchronous LLM call via httpx."""
+        import httpx
 
         try:
-            resp = requests.post(
+            resp = httpx.post(
                 f"{self.ollama_url}/api/generate",
                 json={
                     "model": self.model,
