@@ -143,7 +143,8 @@ class KeePassXCReader:
         credentials: list[Credential] = []
         for entry_path in entries:
             cred = self._read_entry(entry_path, master_password)
-            if cred:
+            # The search also finds the text in titles and notes
+            if cred and cred.matches_domain(domain):
                 credentials.append(cred)
         return credentials
 

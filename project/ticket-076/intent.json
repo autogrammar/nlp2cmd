@@ -1,0 +1,81 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-076",
+  "summary": "Use saved passwords only on their own website (PLF-159)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P0",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-076/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/automation/bitwarden_reader.py",
+    "src/nlp2cmd/automation/credential.py",
+    "src/nlp2cmd/automation/env_password_reader.py",
+    "src/nlp2cmd/automation/kee_pass_xc_reader.py",
+    "src/nlp2cmd/step_handlers/session.py",
+    "tests/unit/test_credential_matching.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "3e7effc5e51075d6da7bc8ab4bc5e1f8a399c335",
+    "targetBranch": "main",
+    "outcome": "A saved password is used only on the website it was saved for (PLF-159).",
+    "nonGoals": [
+      "No public suffix list: subdomains of a shared hosting domain still count as one website."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 6,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Compare host names at dot boundaries, filter the password manager results, and check the open page before typing.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/automation/credential.py",
+            "src/nlp2cmd/automation/env_password_reader.py",
+            "src/nlp2cmd/automation/kee_pass_xc_reader.py",
+            "src/nlp2cmd/automation/bitwarden_reader.py",
+            "src/nlp2cmd/step_handlers/session.py",
+            "tests/unit/test_credential_matching.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_credential_matching.py"
+        ],
+        "evidence": "project/ticket-076/README.md"
+      }
+    ]
+  }
+}
