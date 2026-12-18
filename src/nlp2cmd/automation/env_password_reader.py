@@ -44,7 +44,7 @@ from typing import Any, Optional
 from urllib.parse import urlparse
 
 log = logging.getLogger("nlp2cmd.password_store")
-from nlp2cmd.automation.credential import Credential
+from nlp2cmd.automation.credential import Credential, host_of, service_name
 
 class EnvPasswordReader:
     """Read credentials from environment variables and .env files.
@@ -83,21 +83,11 @@ class EnvPasswordReader:
         except ImportError:
             pass
 
-        # Determine service prefix from domain
-        domain_lower = domain.lower()
-        prefixes = []
-        for svc, pfx_list in self.SERVICE_PREFIXES.items():
-            if svc in domain_lower:
-                prefixes.extend(pfx_list)
-
-        # Also try domain-based prefix
-        try:
-            hostname = urlparse(domain).hostname or domain
-            base = hostname.split(".")[0].upper()
-            if base not in prefixes:
-                prefixes.append(base)
-        except Exception:
-            pass
+        # Only the main part of the host name counts: "github.example.com" is not GitHub
+        service = service_name(host_of(domain))
+        if not service:
+            return None
+        prefixes = [*self.SERVICE_PREFIXES.get(service, []), service.upper()]
 
         for prefix in prefixes:
             username = (

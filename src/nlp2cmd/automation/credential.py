@@ -46,6 +46,44 @@ from urllib.parse import urlparse
 log = logging.getLogger("nlp2cmd.password_store")
 
 
+# Second-level labels of country domains, as in "example.co.uk"
+_SECOND_LEVEL = {"ac", "co", "com", "edu", "gov", "net", "org"}
+
+
+def host_of(address: str) -> str:
+    """Host name of an address with or without a scheme, in lower case."""
+    address = address.lower().strip()
+    try:
+        host = urlparse(address if "://" in address else f"https://{address}").hostname or ""
+    except ValueError:
+        return ""
+    return host.strip(".")
+
+
+def service_name(host: str) -> str:
+    """Main part of a host name: "github" for "gist.github.com"."""
+    labels = host.split(".")
+    if len(labels) > 2 and len(labels[-1]) == 2 and labels[-2] in _SECOND_LEVEL:
+        return labels[-3]
+    return labels[-2] if len(labels) > 1 else host
+
+
+def same_website(address: str, other: str) -> bool:
+    """Compare two addresses or service names.
+
+    A host name matches itself, its subdomains and its parent domains. A name
+    without a dot ("github") matches the main part of a host name.
+    """
+    host, other = host_of(address), host_of(other)
+    if not host or not other:
+        return False
+    if host == other:
+        return True
+    if "." not in host or "." not in other:
+        return service_name(host) == service_name(other)
+    return host.endswith(f".{other}") or other.endswith(f".{host}")
+
+
 @dataclass
 class Credential:
     """Single credential entry."""
@@ -56,13 +94,5 @@ class Credential:
     source: str = ""  # "firefox", "keepassxc", "bitwarden", "env"
 
     def matches_domain(self, domain: str) -> bool:
-        """Check if this credential matches a domain (fuzzy)."""
-        domain = domain.lower().strip()
-        hostname = self.hostname.lower()
-        url_lower = self.url.lower()
-        return (
-            domain in hostname
-            or domain in url_lower
-            or hostname.endswith(domain)
-            or domain.endswith(hostname.lstrip("."))
-        )
+        """Check if this credential belongs to a website or a service."""
+        return same_website(self.hostname or self.url, domain)

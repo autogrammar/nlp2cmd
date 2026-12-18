@@ -44,7 +44,7 @@ from typing import Any, Optional
 from urllib.parse import urlparse
 
 log = logging.getLogger("nlp2cmd.password_store")
-from nlp2cmd.automation.credential import Credential
+from nlp2cmd.automation.credential import Credential, host_of, same_website
 
 class BitwardenReader:
     """Read passwords from Bitwarden via CLI.
@@ -101,16 +101,14 @@ class BitwardenReader:
 
             username = login.get("username", "")
             password = login.get("password", "")
-            uris = login.get("uris", [])
-            url = uris[0].get("uri", "") if uris else ""
+            urls = [uri.get("uri") or "" for uri in login.get("uris") or []]
+            # The search also finds the text in names and notes
+            url = next((url for url in urls if same_website(url, domain)), "")
 
-            if not (username or password):
+            if not url or not (username or password):
                 continue
 
-            try:
-                hostname = urlparse(url).hostname or url
-            except Exception:
-                hostname = url
+            hostname = host_of(url)
 
             credentials.append(Credential(
                 url=url,
