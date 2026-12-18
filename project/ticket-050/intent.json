@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-050",
+  "summary": "Split SessionPasswordStore.print_diagnosis into focused render helpers (PLF-131)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-050/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/automation/session_password_store.py",
+    "tests/unit/test_session_password_store_diagnosis.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "a160918c9d2db649e0295074793f8d86f65496f1",
+    "targetBranch": "main",
+    "outcome": "SessionPasswordStore.print_diagnosis delegates backend lines, the provider table and the summary/suggestions to focused helpers; its radon CC drops from 36 to 2 and the rendered console output is byte-for-byte unchanged (PLF-131).",
+    "nonGoals": [
+      "No change to the diagnosis text, table layout, credential lookup or diagnose_providers."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Extract private helpers (_print_backends, _backend_hint, _provider_status, _provider_login_cell, _provider_table, _print_summary); print_diagnosis keeps its signature and order of output.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/automation/session_password_store.py",
+            "tests/unit/test_session_password_store_diagnosis.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_session_password_store_diagnosis.py"
+        ],
+        "evidence": "project/ticket-050/README.md"
+      }
+    ]
+  }
+}
