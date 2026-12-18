@@ -1,7 +1,23 @@
-## [1.1.29] - Unreleased
+## [1.1.29] - 2026-12-18
+
+### Security
+
+- A saved password is used only on its own website. Before, an entry for `github.com` also matched `evil-github.com`. The address of the open page is checked again before the password is typed ([#133](https://github.com/autogrammar/nlp2cmd/pull/133), [#136](https://github.com/autogrammar/nlp2cmd/pull/136)).
+
+### Changed
+
+- Saved passwords without a website address are no longer used. An environment variable with a password must be named after the main part of the address, for example `EXAMPLE_PASSWORD` for `mail.example.com` ([#133](https://github.com/autogrammar/nlp2cmd/pull/133)).
+- A command without a required value is rejected with a message such as `Missing for remove: target`. Before, incomplete commands such as `rm` or `kill -9 PID` were reported as successful. Scaling a deployment requires a number ([#138](https://github.com/autogrammar/nlp2cmd/pull/138)).
+- `execute_action_plan` uses the same engine as the CLI and also saves execution records. Set `NLP2CMD_SAVE_EXECUTION_RECORD=0` to turn them off ([#124](https://github.com/autogrammar/nlp2cmd/pull/124)).
 
 ### Fixed
 
+- File names, Kubernetes resource names, namespaces and the number of replicas from the request reach the command. Before, "scale to 3" set 1 replica ([#135](https://github.com/autogrammar/nlp2cmd/pull/135)).
+- The installed package recognizes the same commands as the source tree ([#139](https://github.com/autogrammar/nlp2cmd/pull/139)).
+- Steps after opening a new tab run in that tab, and invalid replacement steps are skipped. A step with a failed check is no longer reported as successful ([#121](https://github.com/autogrammar/nlp2cmd/pull/121), [#140](https://github.com/autogrammar/nlp2cmd/pull/140)).
+- Company websites such as `budmex.com` are no longer rejected because their address ends in `x.com` ([#118](https://github.com/autogrammar/nlp2cmd/pull/118)).
+- Local language models work in a clean installation, without the undeclared `requests` package ([#113](https://github.com/autogrammar/nlp2cmd/pull/113)).
+- The `nlp2cmd-setup` and `nlp2cmd-install-desktop` commands start in an installed package ([#34](https://github.com/autogrammar/nlp2cmd/pull/34)).
 - A request to find a form only searches for it. Filling requires an explicit instruction, including when a project still uses the older Polish keywords ([#107](https://github.com/autogrammar/nlp2cmd/pull/107)).
 - Browser plans keep quoted filenames, distinguish output paths from web addresses and create missing parent directories. Home-relative paths such as `~/reports/results.json` work in both save paths ([#100](https://github.com/autogrammar/nlp2cmd/pull/100), [#103](https://github.com/autogrammar/nlp2cmd/pull/103), [#104](https://github.com/autogrammar/nlp2cmd/pull/104)).
 - Saving to a `.json` file writes a JSON array of records with Unicode text and field names intact ([#106](https://github.com/autogrammar/nlp2cmd/pull/106)).
