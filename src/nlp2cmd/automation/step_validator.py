@@ -17,6 +17,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from nlp2cmd.utils.clipboard import copy_to_clipboard
+
 log = logging.getLogger("nlp2cmd.step_validator")
 
 
@@ -98,16 +100,7 @@ class StepValidator:
     @staticmethod
     def set_clipboard(text: str) -> bool:
         """Write text to clipboard."""
-        for cmd in [["wl-copy"], ["xclip", "-selection", "clipboard"]]:
-            try:
-                result = subprocess.run(
-                    cmd, input=text, capture_output=True, text=True, timeout=2,
-                )
-                if result.returncode == 0:
-                    return True
-            except (FileNotFoundError, subprocess.TimeoutExpired):
-                continue
-        return False
+        return copy_to_clipboard(text, timeout=2)[0]
 
     def snapshot_clipboard(self) -> str:
         """Take a snapshot of clipboard content."""

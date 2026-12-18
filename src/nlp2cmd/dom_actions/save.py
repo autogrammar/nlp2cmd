@@ -1,9 +1,9 @@
 """Save data DOM action handlers."""
 
 from __future__ import annotations
-import subprocess
 from typing import TYPE_CHECKING
 
+from nlp2cmd.utils.clipboard import copy_to_clipboard
 from nlp2cmd.utils.company_website import is_company_website
 from nlp2cmd.utils.output_path import prepare_output_path, write_entries
 
@@ -129,50 +129,7 @@ class SaveToFileAction(DomAction):
     
     def _copy_to_clipboard(self, ctx: ActionContext, lines: list[str]) -> None:
         """Copy lines to clipboard using available tools."""
-        payload = ("\n".join(lines) + "\n").encode("utf-8")
-        copied = False
-        
-        # Try wl-copy (Wayland)
-        try:
-            p = subprocess.Popen(
-                ["wl-copy"],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-            )
-            p.communicate(payload, timeout=3)
-            copied = p.returncode == 0
-        except (FileNotFoundError, subprocess.TimeoutExpired):
-            pass
-        
-        # Try xclip
-        if not copied:
-            try:
-                p = subprocess.Popen(
-                    ["xclip", "-selection", "clipboard"],
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.PIPE,
-                )
-                p.communicate(payload, timeout=3)
-                copied = p.returncode == 0
-            except (FileNotFoundError, subprocess.TimeoutExpired):
-                pass
-        
-        # Try xsel
-        if not copied:
-            try:
-                p = subprocess.Popen(
-                    ["xsel", "--clipboard", "--input"],
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.PIPE,
-                )
-                p.communicate(payload, timeout=3)
-                copied = p.returncode == 0
-            except (FileNotFoundError, subprocess.TimeoutExpired):
-                pass
-        
+        copied, _ = copy_to_clipboard("\n".join(lines) + "\n")
         if copied:
             ctx.console.print(f"📋 Copied {len(lines)} lines to clipboard", language="text")
 
