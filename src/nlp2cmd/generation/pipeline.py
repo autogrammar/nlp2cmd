@@ -24,6 +24,11 @@ from nlp2cmd.generation.pipeline_components import (
 )
 
 
+_DELETE_REQUEST = re.compile(
+    r"\s*(?:(?:please|proszę|prosze)\s+)?(?:kubectl\s+)?(?:usuń|usun|skasuj|kasuj|delete|remove)\b"
+)
+
+
 class RuleBasedPipeline:
     """
     Complete rule-based NL → DSL pipeline.
@@ -260,6 +265,8 @@ class RuleBasedPipeline:
             
             result.domain = detection.domain
             result.intent = detection.intent
+            if (result.domain, result.intent) == ("kubernetes", "get") and _DELETE_REQUEST.match(text_lower):
+                result.intent = "delete"  # the detector only looks at the resource name
             result.detection_confidence = detection.confidence
             
             # Step 2: Enhanced context (if available)
