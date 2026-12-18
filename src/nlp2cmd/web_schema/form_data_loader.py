@@ -17,6 +17,13 @@ from typing import Any, Optional
 
 from nlp2cmd.utils.data_files import find_data_file
 
+# Older project and user schemas include discovery requests in the list of
+# actions that type into a form. Keep explicit "find and fill" phrases intact.
+_FIND_ONLY = re.compile(
+    r"(?:znajd[źz]\s+formularz(?:\s+kontaktowy)?|find\s+(?:(?:a|the)\s+)?(?:contact\s+)?form)",
+    re.IGNORECASE,
+)
+
 
 @dataclass
 class FormDataLoader:
@@ -683,7 +690,10 @@ class FormDataLoader:
             out: list[str] = []
             for v in values:
                 if isinstance(v, str) and v.strip():
-                    out.append(v.strip())
+                    phrase = v.strip()
+                    if group == "fill_form_phrases" and _FIND_ONLY.fullmatch(phrase):
+                        continue
+                    out.append(phrase)
             return out
         return []
 

@@ -8,7 +8,12 @@
     "form": ["formularz", "form", "wypełnij", "wypelnij", "fill out", "fill form"],
     "submit": ["wyślij", "wyslij", "submit", "send", "prześlij", "przeslij", "zatwierdź", "zatwierdz"],
     "press_enter": ["naciśnij enter", "nacisnij enter", "wciśnij enter", "wcisnij enter", "press enter", "hit enter", "enter"],
-    "fill_form_phrases": ["wypełnij formularz", "wypelnij formularz", "fill form"]
+    "fill_form_phrases": [
+      "wypełnij formularz", "wypelnij formularz",
+      "fill form", "fill the form", "fill out the form", "fill in the form",
+      "znajdź formularz i wypełnij", "znajdz formularz i wypelnij",
+      "znajdź stronę kontaktu i wypełnij", "znajdz strone kontaktu i wypelnij"
+    ]
   },
   
   "type_text_patterns": [

@@ -1,0 +1,90 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-060",
+  "summary": "Keep form searches read-only in Polish and English (PLF-142)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-060/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/data/form_schema.json",
+    "src/nlp2cmd/web_schema/form_data_loader.py",
+    "tests/unit/test_browser_find_form.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f9a7ffe2006964d5c417a22a9ea00de414224303",
+    "targetBranch": "main",
+    "outcome": "PLF-142 / #91. Searching for a form in Polish and English must only explore. Preserve explicit requests to fill a form.",
+    "nonGoals": [
+      "No live browsing, form interaction, automatic release or configuration changes to the host.",
+      "No changes to other writers' output-path work."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 22,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 3,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep the packaged form verbs explicit and filter known search-only phrases at the keyword loader, including local and historical overrides. Characterize generated plans with no browser or network.",
+      "components": [
+        {
+          "name": "keywords",
+          "paths": [
+            "src/nlp2cmd/data/form_schema.json",
+            "src/nlp2cmd/web_schema/form_data_loader.py"
+          ]
+        },
+        {
+          "name": "verification",
+          "paths": [
+            "tests/unit/test_browser_find_form.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the keyword and loader update through independent review."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/unit/test_browser_find_form.py tests/unit/test_browser_adapter_generate.py"
+        ],
+        "evidence": "Verify Polish, ASCII and English search requests for both site roots and deep links. No fill or submit action may be inferred."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/unit/test_browser_find_form.py tests/unit/test_browser_adapter_generate.py",
+          "./project/governance-check.sh",
+          "wellman check --json"
+        ],
+        "evidence": "Check explicit fill actions and the older local keyword override, then run related browser tests and the managed checks."
+      }
+    ]
+  }
+}
