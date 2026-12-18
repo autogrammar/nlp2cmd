@@ -1,0 +1,90 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-066",
+  "summary": "Synchronize browser schema in installed wheels (PLF-151)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-066/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/data/form_schema.json",
+    "tests/unit/test_packaged_form_schema.py",
+    "tools/sync_form_schema.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "926bbd23038fbf07e8a42e1ee937e8ea0d178562",
+    "targetBranch": "main",
+    "outcome": "PLF-151 / #109. Keep a single source for the browser schema and verify company, article and save actions with installed packages outside the checkout.",
+    "nonGoals": [
+      "No deletion, ownership changes, protected configuration, release tags or uploads.",
+      "No unrelated pattern or phrase-database migration."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 65,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 3,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Treat the repository browser schema as the source for the wheel resource. Make synchronization reproducible, protect the search-only semantics of PLF-142, and check the installed wheel against repository plans. Only synthetic requests are used.",
+      "components": [
+        {
+          "name": "schema",
+          "paths": [
+            "src/nlp2cmd/data/form_schema.json",
+            "tools/sync_form_schema.py"
+          ]
+        },
+        {
+          "name": "verification",
+          "paths": [
+            "tests/unit/test_packaged_form_schema.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the browser data projection, synchronization helper and parity tests through independent review."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/unit/test_packaged_form_schema.py tests/unit/test_browser_find_form.py tests/unit/test_browser_json_output.py"
+        ],
+        "evidence": "Fail on drift between the canonical browser schema and the packaged projection. Check company and article extraction, named outputs and search-only form discovery without opening a browser."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/unit/test_packaged_form_schema.py tests/unit/test_browser_find_form.py tests/unit/test_browser_json_output.py",
+          "./project/governance-check.sh",
+          "wellman check --json"
+        ],
+        "evidence": "Compare deterministic prompt plans with a clean installed wheel outside the checkout and run related regression and managed checks."
+      }
+    ]
+  }
+}
