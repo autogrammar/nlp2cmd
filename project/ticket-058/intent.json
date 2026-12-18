@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-058",
+  "summary": "Do not open the output file name as the URL (PLF-147)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-058/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/adapters/browser.py",
+    "tests/unit/test_browser_url_extraction.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "6a9359ec0ba9939d0407c838eb3d8b329005dc30",
+    "targetBranch": "main",
+    "outcome": "The output file name in a browser prompt is no longer opened as the URL, whatever the word order is (PLF-147).",
+    "nonGoals": [
+      "No support for output paths with directories."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "BrowserAdapter._extract_url skips the token that _extract_save_filename returns; it becomes a class method, and the CLI fallback that calls it gets the fix too.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/adapters/browser.py",
+            "tests/unit/test_browser_url_extraction.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_browser_url_extraction.py"
+        ],
+        "evidence": "project/ticket-058/README.md"
+      }
+    ]
+  }
+}

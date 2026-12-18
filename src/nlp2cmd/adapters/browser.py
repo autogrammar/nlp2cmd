@@ -194,8 +194,8 @@ class BrowserAdapter(BaseDSLAdapter):
         """Allow setting form_data_loader for testing."""
         self._form_data_loader = value
 
-    @staticmethod
-    def _extract_url(text: str) -> Optional[str]:
+    @classmethod
+    def _extract_url(cls, text: str) -> Optional[str]:
         t = (text or "").strip()
         if not t:
             return None
@@ -205,15 +205,18 @@ class BrowserAdapter(BaseDSLAdapter):
         if m:
             return m.group(1).rstrip(".,)")
 
-        # Domain-like tokens (google.com, example.org/path)
-        m = re.search(
+        # Domain-like tokens (google.com, example.org/path), but not the name
+        # of the output file ("zapisz do pliku firmy.txt").
+        output_file = cls._extract_save_filename(t)
+        for m in re.finditer(
             r"\b([a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+)(/\S*)?\b",
             t,
             flags=re.IGNORECASE,
-        )
-        if m:
+        ):
             host = m.group(1)
             path = m.group(2) or ""
+            if output_file and f"{host}{path}" == output_file:
+                continue
             return f"https://{host}{path}"
 
         return None
