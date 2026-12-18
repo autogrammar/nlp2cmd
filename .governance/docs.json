@@ -1,0 +1,7 @@
+{
+  "schema": "wellmanifest.docs/adoption/v1",
+  "repository": "autogrammar/nlp2cmd",
+  "standard": "wellmanifest/docs",
+  "source_revision": "68b1dedf00b88649ad6fff9e309554d5ee5478d2",
+  "policy_sha256": "76cbcea711557c2929bc7c1373bb81d0740128bb154bf22221e47526d2bb4351"
+}
