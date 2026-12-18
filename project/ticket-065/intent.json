@@ -1,0 +1,88 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-065",
+  "summary": "Separate browser instructions from addresses and data (PLF-142)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-065/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/adapters/browser.py",
+    "tests/unit/test_browser_form_queries.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f1ef64a8beca9ba7da7809a1e913f8e6a04957e2",
+    "targetBranch": "main",
+    "outcome": "PLF-142 / #91 follow-up. Recognize search-only form requests in Polish and English. Apply the approved extension to all plans and keep addresses, output filenames and quoted arguments from requesting browser actions.",
+    "nonGoals": [
+      "No live browsing, release, protected changes or configuration edits.",
+      "Do not change the execution engine or packaged schema. PLF-151 has a separate delivery."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 100,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 2,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Extract data with the browser grammar before checking action keywords. Match explicit interactions and preserve data values, save targets and content queries. Inspect generated plans without a browser.",
+      "components": [
+        {
+          "name": "browser",
+          "paths": [
+            "src/nlp2cmd/adapters/browser.py"
+          ]
+        },
+        {
+          "name": "verification",
+          "paths": [
+            "tests/unit/test_browser_form_queries.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the browser instruction matching changes and their tests in a reviewed change."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/unit/test_browser_form_queries.py tests/unit/test_browser_find_form.py tests/unit/test_browser_adapter_generate.py"
+        ],
+        "evidence": "Verify spaced and mixed-case searches on roots and deep links. Test action words in the host, path, query and fragment. Search alone must never type, fill or submit."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/unit/test_browser_form_queries.py tests/unit/test_browser_find_form.py tests/unit/test_browser_adapter_generate.py",
+          "./project/governance-check.sh",
+          "wellman check --json"
+        ],
+        "evidence": "Check explicit fill, typing, submission, content and output actions. Verify that URL text, filenames and quoted values cannot trigger actions in any browser plan. Run browser regression tests and evaluate 23,047 synthetic plans."
+      }
+    ]
+  }
+}
