@@ -50,6 +50,16 @@ from nlp2cmd.automation.env_password_reader import EnvPasswordReader
 from nlp2cmd.automation.firefox_password_reader import FirefoxPasswordReader
 from nlp2cmd.automation.kee_pass_xc_reader import KeePassXCReader
 
+
+def _hostname(domain: str) -> str:
+    """Host name of a domain or URL, in lower case."""
+    domain = domain.lower().strip()
+    try:
+        return urlparse(domain if "://" in domain else f"https://{domain}").hostname or domain
+    except Exception:
+        return domain
+
+
 class SessionPasswordStore:
     """Multi-backend password store with in-memory session cache.
 
@@ -122,13 +132,7 @@ class SessionPasswordStore:
         Returns:
             Credential if found, None otherwise.
         """
-        # Normalize domain
-        domain_lower = domain.lower().strip()
-        try:
-            parsed = urlparse(domain_lower if "://" in domain_lower else f"https://{domain_lower}")
-            hostname = parsed.hostname or domain_lower
-        except Exception:
-            hostname = domain_lower
+        hostname = _hostname(domain)
 
         # 1. Check env vars first (fastest, highest priority)
         env_cred = self._env_reader.get_credentials(hostname)
@@ -138,49 +142,42 @@ class SessionPasswordStore:
 
         # 2. Check session cache (pre-loaded from Firefox)
         self._ensure_loaded()
-        for key, cred in self._cache.items():
+        for cred in self._cache.values():
             if cred.matches_domain(hostname):
                 log.info("Found cached credentials for %s (source: %s)", hostname, cred.source)
                 return cred
 
-        # 3. On-demand KeePassXC search
-        if self._keepassxc_reader and self._keepassxc_reader.available():
-            try:
-                results = self._keepassxc_reader.search(hostname)
-                if results:
-                    cred = results[0]
-                    # Cache for future lookups
-                    self._cache[f"{cred.hostname}:{cred.username}".lower()] = cred
-                    log.info("Found credentials for %s in KeePassXC", hostname)
-                    return cred
-            except Exception as e:
-                log.debug("KeePassXC search failed: %s", e)
-
-        # 4. On-demand Bitwarden search
-        if self._bitwarden_reader and self._bitwarden_reader.available():
-            try:
-                results = self._bitwarden_reader.search(hostname)
-                if results:
-                    cred = results[0]
-                    self._cache[f"{cred.hostname}:{cred.username}".lower()] = cred
-                    log.info("Found credentials for %s in Bitwarden", hostname)
-                    return cred
-            except Exception as e:
-                log.debug("Bitwarden search failed: %s", e)
+        # 3. On-demand search in the password managers
+        for name, reader in (("KeePassXC", self._keepassxc_reader), ("Bitwarden", self._bitwarden_reader)):
+            cred = self._search_reader(name, reader, hostname)
+            if cred:
+                return cred
 
         log.info("No credentials found for %s in any backend", hostname)
         return None
+
+    def _search_reader(self, name: str, reader: Any, hostname: str) -> Optional[Credential]:
+        """Search one password manager and cache its first result."""
+        if not reader or not reader.available():
+            return None
+        try:
+            results = reader.search(hostname)
+            if not results:
+                return None
+            cred = results[0]
+            # Cache for future lookups
+            self._cache[f"{cred.hostname}:{cred.username}".lower()] = cred
+            log.info("Found credentials for %s in %s", hostname, name)
+            return cred
+        except Exception as e:
+            log.debug("%s search failed: %s", name, e)
+            return None
 
     def get_all_for_domain(self, domain: str) -> list[Credential]:
         """Get ALL credentials matching a domain (not just first match)."""
         self._ensure_loaded()
 
-        hostname = domain.lower().strip()
-        try:
-            parsed = urlparse(hostname if "://" in hostname else f"https://{hostname}")
-            hostname = parsed.hostname or hostname
-        except Exception:
-            pass
+        hostname = _hostname(domain)
 
         results: list[Credential] = []
 
