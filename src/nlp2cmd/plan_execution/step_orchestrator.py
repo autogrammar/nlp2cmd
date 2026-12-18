@@ -296,12 +296,13 @@ class StepOrchestrator:
                 and self.fallback_engine
                 and fb_key not in self._fallback_tried
             ):
-                fb_applied = self._trigger_fallback(
+                fb_status = self._trigger_fallback(
                     step, step_idx, step_queue, page, post_result,
                     params_resolved, console
                 )
-                if fb_applied:
-                    step_status = "ok_fallback"
+                if fb_status:
+                    fb_applied = True
+                    step_status = fb_status
                     step_error = ""
         
         return step_status, step_error, fb_applied
@@ -315,8 +316,11 @@ class StepOrchestrator:
         post_result: Any,
         params_resolved: dict,
         console: Any,
-    ) -> bool:
-        """Trigger dynamic fallback for a failed step."""
+    ) -> str:
+        """Trigger dynamic fallback for a failed step.
+
+        Returns the new status of the step, or "" if there is no fallback.
+        """
         fb_key = f"post:{step.action}"
         self._fallback_tried.add(fb_key)
         
@@ -363,19 +367,20 @@ class StepOrchestrator:
                         f"  [green]✓[/green] Wyekstrahowano klucz "
                         f"({len(fb_result.extracted_value)} znaków)"
                     )
-                    return True
+                    return "ok_fallback"
                     
                 elif fb_result.replacement_steps:
-                    return self._inject_fallback_steps(
+                    if self._inject_fallback_steps(
                         step, step_idx, step_queue, fb_result.replacement_steps, console
-                    )
+                    ):
+                        return "fallback_injected"
             else:
                 console.print(f"  [dim]   Fallback wyczerpany: {fb_result.message}[/dim]")
                 
         except Exception as e:
             _debug(f"Fallback trigger failed: {e}")
         
-        return False
+        return ""
     
     def _inject_fallback_steps(
         self,

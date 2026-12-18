@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-084",
+  "summary": "Report a step with injected replacement steps correctly (PLF-157)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P3",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-084/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/plan_execution/step_orchestrator.py",
+    "tests/unit/test_plan_engine_regressions.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "e22ada68b484cebd04aedcda36b8feb555f098b9",
+    "targetBranch": "main",
+    "outcome": "A step that was replaced by other steps is reported as fallback_injected, not as successful (PLF-157).",
+    "nonGoals": [
+      "The counters in the execution summary are not changed."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Return the new step status from _trigger_fallback.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/plan_execution/step_orchestrator.py",
+            "tests/unit/test_plan_engine_regressions.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_plan_engine_regressions.py"
+        ],
+        "evidence": "project/ticket-084/README.md"
+      }
+    ]
+  }
+}
