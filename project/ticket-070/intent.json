@@ -1,0 +1,75 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-070",
+  "summary": "Set the version to 1.1.29 (PLF-146)",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-070/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "VERSION",
+    "pyproject.toml",
+    "uv.lock"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f1ef64a8beca9ba7da7809a1e913f8e6a04957e2",
+    "targetBranch": "main",
+    "outcome": "The project declares version 1.1.29 in all version files (PLF-146).",
+    "nonGoals": [
+      "No upload to PyPI, no tag and no GitHub release. These need an explicit command from the owner."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Raise the patch version, because 1.1.28 is already on PyPI and the later changes are fixes.",
+      "components": [
+        {
+          "name": "integration",
+          "paths": [
+            "VERSION",
+            "pyproject.toml",
+            "uv.lock"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "uv build --wheel && python -IB scripts/check_installed_wheel.py WHEEL NEW_RUN_DIRECTORY"
+        ],
+        "evidence": "project/ticket-070/README.md"
+      }
+    ]
+  }
+}
