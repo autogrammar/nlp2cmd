@@ -74,5 +74,6 @@
 | **ticket-071** | [`README.md`](./ticket-071/README.md) | - | - | - | - | - |
 | **ticket-072** | [`README.md`](./ticket-072/README.md) | - | - | - | - | - |
 | **ticket-073** | [`README.md`](./ticket-073/README.md) | - | - | - | - | - |
+| **ticket-074** | [`README.md`](./ticket-074/README.md) | - | - | - | - | - |
 | **ticket-075** | [`README.md`](./ticket-075/README.md) | - | - | - | - | - |
 <!-- AUTO:TICKET_INDEX:END -->

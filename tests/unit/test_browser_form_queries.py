@@ -275,3 +275,119 @@ def test_article_subject_ends_at_the_save_instruction(subject, suffix, expected)
     ir, plan = generate(f"open example.org, pokaż artykuł o {subject}{suffix}")
     assert plan == ["goto", "extract_article", "save_to_file"]
     assert ir.params["article_topic"] == expected
+
+
+@pytest.mark.parametrize(
+    ("opening", "closing", "value"),
+    [
+        ("„", "”", 'say "xyz", submit, later'),
+        ("“", "”", 'say "xyz", press enter'),
+        ("„", "”", 'say "xyz", fill the form'),
+        ("„", "”", 'save as "report.json", submit'),
+        ("«", "»", 'say "xyz", submit, later'),
+        ("‘", "’", "it's fine, press enter"),
+        ("'", "'", 'say "xyz", press enter'),
+        ('"', '"', r'say \"xyz\", submit, later'),
+        ("„", '"', "hello, press enter"),
+    ],
+)
+def test_quoted_data_is_typed_verbatim(opening, closing, value):
+    ir, plan = generate(f"open example.org/submit, type: {opening}{value}{closing}")
+    assert plan == ["goto", "type"]
+    assert ir.params["type_text"] == value
+    assert json.loads(ir.dsl)["actions"][1]["text"] == value
+
+
+@pytest.mark.parametrize(
+    ("prefix", "value"),
+    [
+        ("type:", '"abc"'),
+        ("wpisz w pole:", "„abc”"),
+        ("type", "'abc'"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("suffix", "expected"),
+    [
+        (", do not submit", []),
+        (" and don't press enter", []),
+        (" i nie wysyłaj formularza", []),
+        (", nie wypełniaj formularza", []),
+        (" and then submit", ["submit"]),
+        (" i wyślij", ["submit"]),
+        (", then press Enter", ["press"]),
+        (" in the field", []),
+    ],
+)
+def test_quoted_value_ends_before_follow_up(prefix, value, suffix, expected):
+    ir, plan = generate(f"open example.org, {prefix} {value}{suffix}")
+    assert plan == ["goto", "type", *expected]
+    assert ir.params["type_text"] == "abc"
+
+
+def test_only_the_command_after_the_outer_quote_is_applied():
+    ir, plan = generate('open example.org, type: „say "submit", press enter”, submit')
+    assert plan == ["goto", "type", "submit"]
+    assert ir.params["type_text"] == 'say "submit", press enter'
+
+
+@pytest.mark.parametrize("filename", ["raport, submit.json", "folder/press enter.csv"])
+def test_curly_quotes_preserve_the_output_name(filename):
+    ir, plan = generate(f"wejdź na example.org, pobierz firmy i zapisz jako „{filename}”")
+    action = "save_to_csv" if filename.endswith(".csv") else "save_to_file"
+    assert plan == ["goto", "extract_companies", action]
+    assert ir.params["save_filename"] == filename
+
+
+def test_nested_quotes_in_a_topic_cannot_request_actions():
+    ir, plan = generate('open example.org, pokaż artykuł o „say "xyz", submit, later”, save results')
+    assert plan == ["goto", "extract_article", "save_to_file"]
+    assert ir.params["article_topic"] == 'say "xyz", submit, later'
+
+
+@pytest.mark.parametrize("tail", ["/save", "/file", "?x=save as", "#save", "/folder-save"])
+def test_address_followed_by_a_quoted_filename_is_not_a_save_command(tail):
+    ir, plan = generate(f'open example.org{tail} "notes.txt"')
+    assert plan == ["goto"]
+    assert "save_filename" not in ir.params
+
+
+@pytest.mark.parametrize(
+    ("literal", "value"),
+    [
+        ("„say “xyz”, submit, later”", "say “xyz”, submit, later"),
+        ("“say „xyz”, submit, later”", "say „xyz”, submit, later"),
+        ('„say "xyz", submit, later“', 'say "xyz", submit, later'),
+        ("‘don’t, press enter’", "don’t, press enter"),
+        ("'I don't want to, submit, today'", "I don't want to, submit, today"),
+    ],
+)
+def test_mixed_inner_quotes_and_apostrophes(literal, value):
+    ir, plan = generate(f"open example.org, type: {literal}, do not submit")
+    assert plan == ["goto", "type"]
+    assert ir.params["type_text"] == value
+
+
+@pytest.mark.parametrize(
+    ("suffix", "expected"),
+    [
+        (", please submit", ["submit"]),
+        (" and please press enter", ["press"]),
+        (", proszę wyślij formularz", ["submit"]),
+        (", do not submit, press enter", ["press"]),
+        (' and save to "results.csv"', ["save_to_csv"]),
+        (" i zapisz jako „raport.json”", ["save_to_file"]),
+    ],
+)
+def test_follow_up_is_kept_separate_from_text(suffix, expected):
+    ir, plan = generate(f"open example.org, type: „abc”{suffix}")
+    assert plan == ["goto", "type", *expected]
+    assert ir.params["type_text"] == "abc"
+
+
+@pytest.mark.parametrize("suffix", ["", ", do not submit", " i nie wysyłaj formularza"])
+def test_query_expression_preserves_inner_commands_and_ignores_negative_suffix(suffix):
+    value = '"foo" OR "bar, submit, and press enter"'
+    ir, plan = generate(f"open example.org, type: {value}{suffix}")
+    assert plan == ["goto", "type"]
+    assert ir.params["type_text"] == value
