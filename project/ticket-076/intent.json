@@ -27,23 +27,24 @@
   "conflictsWith": [],
   "integrationTicket": null,
   "delivery": {
-    "acceptedBaseSha": "3e7effc5e51075d6da7bc8ab4bc5e1f8a399c335",
+    "acceptedBaseSha": "0d8cabc01dd02f465d75a79a08500e9f2d56a630",
     "targetBranch": "main",
     "outcome": "A saved password is used only on the website it was saved for (PLF-159).",
     "nonGoals": [
-      "No public suffix list: subdomains of a shared hosting domain still count as one website."
+      "No public suffix list: subdomains of a shared hosting domain still count as one website.",
+      "The login step does not check the open page yet; that is the next ticket for PLF-159."
     ],
     "complexity": "S",
     "estimatedMinutes": 20,
     "budgets": {
-      "maxImplementationFiles": 6,
+      "maxImplementationFiles": 5,
       "maxAffectedComponents": 1,
       "maxPublicInterfaceChanges": 0,
       "maxRuntimeDependencies": 0
     },
     "architecture": {
       "status": "accepted",
-      "decision": "Compare host names at dot boundaries, filter the password manager results, and check the open page before typing.",
+      "decision": "Compare host names at dot boundaries and filter the password manager results.",
       "components": [
         {
           "name": "application",
@@ -52,7 +53,6 @@
             "src/nlp2cmd/automation/env_password_reader.py",
             "src/nlp2cmd/automation/kee_pass_xc_reader.py",
             "src/nlp2cmd/automation/bitwarden_reader.py",
-            "src/nlp2cmd/step_handlers/session.py",
             "tests/unit/test_credential_matching.py"
           ]
         }

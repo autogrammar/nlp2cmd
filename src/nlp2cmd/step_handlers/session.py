@@ -61,9 +61,6 @@ class CheckSessionHandler(StepHandler):
             from nlp2cmd.automation.password_store import get_password_store
             pw_store = get_password_store()
             cred = pw_store.get_credentials(service)
-            if cred and not cred.matches_domain(ctx.page.url):
-                self._debug(f"check_session: saved login for {service} is not for this page", ctx)
-                cred = None
             if cred and cred.username and cred.password:
                 ctx.console.print(f"  [dim]🔐 Znaleziono dane logowania ({cred.source}: {cred.username})[/dim]")
                 

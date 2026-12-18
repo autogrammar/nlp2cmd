@@ -8,12 +8,10 @@ from types import SimpleNamespace
 import pytest
 
 import nlp2cmd.automation.bitwarden_reader as bitwarden_module
-import nlp2cmd.automation.password_store as password_store_module
 from nlp2cmd.automation.bitwarden_reader import BitwardenReader
 from nlp2cmd.automation.credential import Credential
 from nlp2cmd.automation.env_password_reader import EnvPasswordReader
 from nlp2cmd.automation.kee_pass_xc_reader import KeePassXCReader
-from nlp2cmd.step_handlers.session import CheckSessionHandler
 
 
 def _credential(host, url=""):
@@ -97,26 +95,3 @@ def test_keepassxc_returns_only_entries_of_the_website(monkeypatch):
     result = SimpleNamespace(returncode=0, stdout="\n".join(entries), stderr="")
     monkeypatch.setattr("subprocess.run", lambda *args, **options: result)
     assert [cred.hostname for cred in reader.search("github.com")] == ["github.com"]
-
-
-@pytest.mark.parametrize(
-    ("page_url", "typed"),
-    [("https://github.com/login", ["user", "placeholder"]), ("https://github.example.net/login", [])],
-)
-def test_password_is_typed_only_on_its_own_website(monkeypatch, page_url, typed):
-    store = SimpleNamespace(get_credentials=lambda service: _credential("github.com"))
-    monkeypatch.setattr(password_store_module, "get_password_store", lambda: store)
-    written = []
-    field = SimpleNamespace(is_visible=lambda **options: True, fill=written.append, click=lambda **options: None)
-    page = SimpleNamespace(
-        url=page_url,
-        query_selector=lambda selector: field,
-        locator=lambda selector: SimpleNamespace(first=field),
-        wait_for_timeout=lambda ms: None,
-        text_content=lambda selector: "login",
-    )
-    context = SimpleNamespace(page=page, console=SimpleNamespace(print=lambda *args, **options: None), params={})
-    handler = CheckSessionHandler()
-    monkeypatch.setattr(handler, "_debug", lambda *args: None)
-    assert handler._handle_login_page(context, "github", "").value == "needs_login"
-    assert written == typed

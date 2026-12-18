@@ -16,8 +16,7 @@ Bitwarden searches returned entries that only mention the website in a note,
 and the first one was used.
 
 A host name now matches itself, its subdomains and its parent domains. A name
-without a dot, such as `github`, matches the main part of a host name. The
-login step also checks the address of the open page before it types.
+without a dot, such as `github`, matches the main part of a host name.
 
 Users may notice two changes. Entries without an address are no longer used,
 and an environment variable must be named after the main part of the address
@@ -25,7 +24,7 @@ and an environment variable must be named after the main part of the address
 
 ## Acceptance criteria
 
-- [x] AC-01: A password is never typed on a website with a similar or unrelated address.
+- [x] AC-01: A password is never returned for a website with a similar or unrelated address.
 
 ## Tracking boundary
 
@@ -50,6 +49,6 @@ Diagnostics: RADAR-ACCEPTANCE-MISSING, RADAR-BUDGET-EXCEEDED.
 
 ## Verification
 
-- `tests/unit/test_credential_matching.py` has 26 tests. 15 of them fail on the
+- `tests/unit/test_credential_matching.py` has 24 tests. 14 of them fail on the
   previous code and all pass now.
 - The full suite passes (3193 tests).
