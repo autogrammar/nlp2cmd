@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-055",
+  "summary": "Add the maintenance summary for 17-18 December 2026",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-055/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/README.md",
+    "docs/information/maintenance-summary-20261218.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "1ec50eb31a3d37bbb299a163a29d4fc085d82cc3",
+    "targetBranch": "main",
+    "outcome": "The maintenance summary for 17-18 December 2026 is available under docs/information and linked from the documentation index.",
+    "nonGoals": [
+      "No code change and no decision on the open owner items listed in the report."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "One information document in the wellmanifest/docs profile; the index link sits after the code2docs block so regeneration keeps it.",
+      "components": [
+        {
+          "name": "docs",
+          "paths": [
+            "docs/information/maintenance-summary-20261218.md",
+            "docs/README.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "test -s docs/information/maintenance-summary-20261218.md"
+        ],
+        "evidence": "project/ticket-055/README.md"
+      }
+    ]
+  }
+}

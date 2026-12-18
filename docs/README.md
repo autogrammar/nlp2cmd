@@ -3489,3 +3489,7 @@ pytest
 | `examples` | Usage examples and code samples | [View](./examples) |
 
 <!-- code2docs:end -->
+
+## Reports
+
+- [Podsumowanie prac utrzymaniowych 17–18 grudnia 2026](information/maintenance-summary-20261218.md)
