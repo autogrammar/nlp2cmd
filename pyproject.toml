@@ -211,6 +211,11 @@ exclude = [
     "**/*.jpeg",
 ]
 
+[tool.hatch.build.targets.sdist.force-include]
+# Keep the two reference files used by tests in the source distribution.
+"data/form_schema.json" = "data/form_schema.json"
+"examples/04_domain_specific/__init__.py" = "examples/04_domain_specific/__init__.py"
+
 [tool.black]
 line-length = 100
 target-version = ["py310", "py311", "py312"]
