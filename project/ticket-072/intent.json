@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-072",
+  "summary": "Run every action plan with the modular engine and remove the old one (PLF-133)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-072/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/pipeline_runner_plans.py",
+    "tests/unit/test_plan_engine_single.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d8939f3373f5907c907db12373a42efaeaacae12",
+    "targetBranch": "main",
+    "outcome": "Every action plan runs with the modular engine, and the old 750-line method is removed (PLF-133).",
+    "nonGoals": [
+      "No change to the modular engine itself. The fallback status label is tracked as PLF-157."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Remove the old engine instead of splitting it, because the CLI has used the modular engine since 2026-03-30 and only examples and the README called the old one.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/pipeline_runner_plans.py",
+            "tests/unit/test_plan_engine_single.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_plan_engine_single.py"
+        ],
+        "evidence": "project/ticket-072/README.md"
+      }
+    ]
+  }
+}
