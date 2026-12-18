@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-052",
+  "summary": "Stop detect_form_fields from returning form fields twice (PLF-139)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-052/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/web_schema/form_handler.py",
+    "tests/unit/test_form_handler_detect_fields.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "dc83765df64ca11f129e3914bf99d95c38828b8b",
+    "targetBranch": "main",
+    "outcome": "FormHandler.detect_form_fields returns each input and textarea inside a form once: the page-wide scan drops one repeat per form-scope field, matched by selector with duplicates counted (PLF-139).",
+    "nonGoals": [
+      "No change to the debug log, the other element kinds, the form-first order or the callers."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Collect the page-wide input/textarea scan in a separate list and append it through _without_form_scope_repeats, a selector multiset filter; Playwright element handles from separate queries cannot be compared by identity.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/web_schema/form_handler.py",
+            "tests/unit/test_form_handler_detect_fields.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_form_handler_detect_fields.py"
+        ],
+        "evidence": "project/ticket-052/README.md"
+      }
+    ]
+  }
+}

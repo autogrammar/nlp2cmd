@@ -1,4 +1,4 @@
-"""Characterization tests for FormHandler.detect_form_fields (PLF-130).
+"""Characterization tests for FormHandler.detect_form_fields (PLF-130, PLF-139).
 
 A small fake of the Playwright page/element API pins the detected fields,
 their order and the debug log, including the exception paths, so the method
@@ -133,12 +133,9 @@ EXPECTED_FIELDS = [
     FormField(selector='input[name="phone"]', field_type="text", name="phone"),
     FormField(selector='textarea[name="msg"]', field_type="textarea", name="msg", placeholder="Hi"),
     FormField(selector="form > textarea:nth-of-type(2)", field_type="textarea"),
-    # page-wide scan repeats the inputs found inside <form>
-    FormField(selector="#em", field_type="email", name="email", id="em", label="E-mail", placeholder="you@x", required=True),
-    FormField(selector='input[name="phone"]', field_type="text", name="phone"),
+    # the page-wide scan no longer repeats the <form> fields (PLF-139)
     FormField(selector='input[name="q"]', field_type="search", name="q"),
     FormField(selector="div.box > input", field_type="text"),
-    FormField(selector='textarea[name="msg"]', field_type="textarea", name="msg", placeholder="Hi"),
     # tag lookup failed, so the generic input selector is used
     FormField(selector='input[name="notes"]', field_type="textarea", name="notes"),
     FormField(selector="#editor", field_type="contenteditable", id="editor", label="Body"),
@@ -299,3 +296,32 @@ def test_empty_page():
         "status: form_contenteditable\ncount: 0\n"
         "status: form_div_inputs\ncount: 0\n"
     )
+
+
+def test_form_fields_are_not_repeated_by_page_scan():
+    handler, _ = _handler()
+    email = FakeElement(attrs={"type": "email", "name": "email"})
+    body = FakeElement("textarea", {"name": "body"})
+    form = FakeElement("form", children={INPUTS: [email], "textarea": [body]})
+    # Playwright returns new handles for every query, so the page-wide scan
+    # sees different objects for the same elements.
+    page = FakePage({
+        "form": [form],
+        INPUTS: [FakeElement(attrs={"type": "email", "name": "email"})],
+        "textarea": [FakeElement("textarea", {"name": "body"})],
+    })
+    assert handler.detect_form_fields(page) == [
+        FormField(selector='input[name="email"]', field_type="email", name="email"),
+        FormField(selector='textarea[name="body"]', field_type="textarea", name="body"),
+    ]
+
+
+def test_radio_group_in_form_and_same_named_input_outside_it():
+    handler, _ = _handler()
+    radio = lambda: FakeElement(attrs={"type": "radio", "name": "plan"})  # noqa: E731
+    form = FakeElement("form", children={INPUTS: [radio(), radio()]})
+    outside = FakeElement(attrs={"type": "radio", "name": "plan"})
+    page = FakePage({"form": [form], INPUTS: [radio(), radio(), outside]})
+    fields = handler.detect_form_fields(page)
+    # both radios from the form, plus the third one outside it
+    assert [f.selector for f in fields] == ['input[name="plan"]'] * 3
