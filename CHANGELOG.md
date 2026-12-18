@@ -1,3 +1,10 @@
+## [1.1.30] - 2026-12-18
+
+### Changed
+
+- The `NLP2CMD_USE_ENHANCED_CONTEXT` setting has no effect and the enhanced context detector is removed. It read its data from a fixed path that does not exist in an installed package, so it never found a pattern, and with the setting enabled every command failed. The web automation documentation no longer describes it ([#142](https://github.com/autogrammar/nlp2cmd/pull/142), [#143](https://github.com/autogrammar/nlp2cmd/pull/143), [#145](https://github.com/autogrammar/nlp2cmd/pull/145)).
+- `data/patterns.json` and `data/templates.json` are removed. Command patterns and templates come from one copy inside the package, so a command behaves the same in the source tree and after installation ([#147](https://github.com/autogrammar/nlp2cmd/pull/147)).
+
 ## [1.1.29] - 2026-12-18
 
 ### Security
