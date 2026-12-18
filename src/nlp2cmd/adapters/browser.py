@@ -27,6 +27,69 @@ class BrowserSafetyPolicy(SafetyPolicy):
     enabled: bool = True
 
 
+@dataclass(frozen=True)
+class _BrowserIntents:
+    """Intents detected in the text of one browser plan."""
+
+    fill_form: bool
+    explore_forms: bool
+    explore_content: bool
+    content_type: str
+    type_text: bool
+    press_enter: bool
+    submit: bool
+    extract_article: bool
+    extract_companies: bool
+    deep_extraction: bool
+    save: bool
+    csv: bool
+    save_filename: Optional[str]
+
+
+class _PlanDraft:
+    """Actions, params, id and explanation of a dom_dql plan under construction."""
+
+    def __init__(self, url: str) -> None:
+        self.url = url
+        self.actions: list[dict[str, Any]] = [{"action": "goto", "url": url}]
+        self.params: dict[str, Any] = {"url": url}
+        self.action_id = "dom.goto"
+        self.explanation = "browser adapter: goto"
+
+    def start(self, action_id: str, explanation: str, *actions: dict[str, Any]) -> None:
+        """Add actions that replace the plan id and explanation."""
+        self.actions.extend(actions)
+        self.action_id = action_id
+        self.explanation = explanation
+
+    def append(self, action: dict[str, Any], id_suffix: str, note: str) -> None:
+        """Add an action that extends the plan id and explanation."""
+        self.actions.append(action)
+        self.action_id = f"{self.action_id}_and_{id_suffix}"
+        self.explanation = f"{self.explanation} and {note}"
+
+    def payload(self) -> dict[str, Any]:
+        if len(self.actions) == 1:
+            return {"dsl": "dom_dql.v1", "action": "goto", "url": self.url, "params": {}}
+        return {"dsl": "dom_dql.v1", "actions": self.actions, "url": self.url}
+
+
+def _is_site_root(url: str) -> bool:
+    try:
+        return urlparse(url).path in ("", "/")
+    except Exception:
+        return False
+
+
+def _default_save_filename(url: str, extension: str) -> str:
+    """Default output filename from the URL domain."""
+    try:
+        domain = urlparse(url).netloc.replace(".", "_")
+        return f"{domain}_data{extension}"
+    except Exception:
+        return f"extracted_data{extension}"
+
+
 class BrowserAdapter(BaseDSLAdapter):
     """Minimal adapter that turns NL into dom_dql.v1 navigation (Playwright)."""
 
@@ -337,210 +400,150 @@ class BrowserAdapter(BaseDSLAdapter):
 
     def generate(self, plan: dict[str, Any]) -> str:
         text = str(plan.get("text") or plan.get("query") or "")
-        entities = plan.get("entities") if isinstance(plan.get("entities"), dict) else {}
-
         _debug(f"generate() text='{text[:120]}...'")
 
-        url = None
-        if isinstance(entities, dict):
-            u = entities.get("url") or entities.get("target")
-            if isinstance(u, str) and u.strip():
-                url = u.strip()
-
-        url = url or self._extract_url(text)
+        url = self._plan_url(plan, text)
         if not url:
             _debug("generate(): no URL found, aborting")
             self.last_action_ir = None
             return "# Could not generate command"
-
         _debug(f"generate(): URL={url}")
 
-        actions: list[dict[str, Any]] = [{"action": "goto", "url": url}]
-        params: dict[str, Any] = {"url": url}
-        action_id = "dom.goto"
-        explanation = "browser adapter: goto"
+        intents = self._detect_intents(text)
+        _debug(f"generate(): intents: {intents}")
 
-        # --- Detect all intents upfront for debug visibility ---
-        has_fill = self._has_fill_form_action(text)
-        has_explore_forms = self._should_explore_for_forms(text)
-        should_explore_content, explore_content_type = self._should_explore_for_content(text)
-        has_type = self._has_type_action(text)
-        has_enter = self._has_press_enter(text)
-        has_submit = self._has_submit_action(text)
-        has_extract_article = self._has_extract_article_action(text)
-        has_extract_companies = self._has_extract_companies_action(text)
-        has_deep_extraction = self._has_deep_website_extraction(text)
-        has_save_keyword = self._has_save_to_file_action(text)
-        has_csv = self._has_csv_format(text)
-        save_filename = self._extract_save_filename(text)
-        # Trigger save if keyword found OR filename explicitly mentioned
-        has_save = has_save_keyword or bool(save_filename)
-
-        _debug(
-            f"generate(): intents: fill_form={has_fill}, explore_forms={has_explore_forms}, "
-            f"explore_content={should_explore_content}({explore_content_type}), type={has_type}, "
-            f"enter={has_enter}, submit={has_submit}, extract_article={has_extract_article}, "
-            f"extract_companies={has_extract_companies}, deep_extraction={has_deep_extraction}, "
-            f"save={has_save}, csv={has_csv}, filename={save_filename}"
-        )
-
-        if has_fill:
-            is_root = False
-            try:
-                parsed = urlparse(url)
-                is_root = parsed.path in ("", "/")
-            except Exception:
-                pass
-
-            if has_explore_forms or is_root:
-                actions.append({"action": "explore_for_form", "intent": "contact"})
-                actions.append({"action": "fill_form"})
-                action_id = "dom.explore_and_fill_form"
-                explanation = f"browser adapter: explore {url} for contact form and fill"
-                _debug("generate(): chose explore_and_fill_form path")
-            else:
-                actions.append({"action": "fill_form"})
-                action_id = "dom.goto_and_fill_form"
-                explanation = f"browser adapter: goto {url} and fill form"
-                _debug("generate(): chose goto_and_fill_form path")
-        elif has_explore_forms:
-            actions.append({"action": "explore_for_form", "intent": "contact"})
-            action_id = "dom.explore_for_form"
-            explanation = f"browser adapter: explore {url} for contact form"
-            _debug("generate(): chose explore_for_form path")
-
-        # Check for content exploration (but don't duplicate with form exploration)
-        if should_explore_content and not has_fill and not has_extract_companies:
-            actions.append({"action": "explore_for_content", "content_type": explore_content_type})
-            action_id = f"dom.explore_for_{explore_content_type}"
-            explanation = f"browser adapter: explore {url} for {explore_content_type}"
-            _debug(f"generate(): chose explore_for_content({explore_content_type}) path")
-
-        # --- Company extraction (deep or shallow) ---
-        if has_deep_extraction:
-            # Deep extraction: navigate to each profile and get external website
-            actions.append({"action": "extract_company_websites_deep", "max_companies": 20})
-            params["deep_extraction"] = True
-            action_id = f"{action_id}_and_extract_company_websites_deep"
-            explanation = f"{explanation} and extract company websites from profiles"
-            _debug("generate(): added extract_company_websites_deep action")
-        elif has_extract_companies:
-            actions.append({"action": "extract_companies"})
-            params["extract_companies"] = True
-            action_id = f"{action_id}_and_extract_companies"
-            explanation = f"{explanation} and extract companies"
-            _debug("generate(): added extract_companies action")
-
-        type_text = self._extract_type_text(text)
-        if type_text and has_type:
-            actions.append({"action": "type", "selector": "__auto__", "text": type_text})
-            params["type_text"] = type_text
-            if action_id == "dom.goto":
-                action_id = "dom.goto_and_type"
-                explanation = f"browser adapter: goto {url} and type '{type_text}'"
-            else:
-                action_id = f"{action_id}_and_type"
-                explanation = f"{explanation} and type '{type_text}'"
-
-        if has_enter:
-            actions.append({"action": "press", "key": "Enter"})
-            params["press_key"] = "Enter"
-            action_id = f"{action_id}_and_press_enter"
-            explanation = f"{explanation} and press Enter"
-
-        if has_submit:
-            actions.append({"action": "submit"})
-            params["submit"] = True
-            action_id = f"{action_id}_and_submit"
-            explanation = f"{explanation} and submit"
-
-        if has_extract_article:
-            is_plural = self._is_plural_article_request(text)
-            topic = self._extract_article_topic(text)
-
-            extract_action: dict[str, Any] = {"action": "extract_article"}
-            if is_plural:
-                extract_action["mode"] = "list"
-                params["extract_mode"] = "list"
-            if topic:
-                extract_action["topic"] = topic
-                params["article_topic"] = topic
-
-            actions.append(extract_action)
-            params["extract_article"] = True
-
-            if is_plural:
-                action_id = f"{action_id}_and_list_articles"
-                explanation = f"{explanation} and list articles"
-            else:
-                action_id = f"{action_id}_and_extract_article"
-                explanation = f"{explanation} and extract article"
-
-            if topic:
-                explanation = f"{explanation} about '{topic}'"
-
-        # --- Save to file (CSV or text) ---
-        if has_save:
-            wants_clipboard = self._wants_clipboard(text)
-            wants_print = self._wants_print_terminal(text)
-            if has_csv:
-                save_action: dict[str, Any] = {"action": "save_to_csv"}
-                default_ext = ".csv"
-            else:
-                save_action = {"action": "save_to_file"}
-                default_ext = ".txt"
-            
-            if save_filename:
-                save_action["filename"] = save_filename
-                params["save_filename"] = save_filename
-            else:
-                # Generate default filename from URL domain
-                try:
-                    from urllib.parse import urlparse as _urlparse
-                    domain = _urlparse(url).netloc.replace(".", "_")
-                    default_name = f"{domain}_data{default_ext}"
-                except Exception:
-                    default_name = f"extracted_data{default_ext}"
-                save_action["filename"] = default_name
-                params["save_filename"] = default_name
-
-            if wants_clipboard:
-                save_action["also_copy"] = True
-            if wants_print:
-                save_action["also_print"] = True
-            actions.append(save_action)
-            action_id = f"{action_id}_and_save"
-            explanation = f"{explanation} and save to '{params.get('save_filename', 'file')}'"
-            _debug(f"generate(): added {save_action['action']} action, filename={params.get('save_filename')}")
-
-        _debug(f"generate(): final actions={[a.get('action') for a in actions]}, action_id={action_id}")
-
-        if len(actions) == 1:
-            payload = {
-                "dsl": "dom_dql.v1",
-                "action": "goto",
-                "url": url,
-                "params": {},
-            }
-        else:
-            payload = {
-                "dsl": "dom_dql.v1",
-                "actions": actions,
-                "url": url,
-            }
+        draft = _PlanDraft(url)
+        self._add_exploration(draft, intents)
+        self._add_company_extraction(draft, intents)
+        self._add_interaction(draft, intents, self._extract_type_text(text))
+        if intents.extract_article:
+            self._add_article_extraction(draft, text)
+        if intents.save:
+            self._add_save(draft, intents, text)
+        _debug(f"generate(): final actions={[a.get('action') for a in draft.actions]}, action_id={draft.action_id}")
 
         self.last_action_ir = ActionIR(
-            action_id=action_id,
-            dsl=json.dumps(payload, ensure_ascii=False),
+            action_id=draft.action_id,
+            dsl=json.dumps(draft.payload(), ensure_ascii=False),
             dsl_kind="dom",  # type: ignore[arg-type]
-            params=params,
+            params=draft.params,
             output_format="raw",  # type: ignore[arg-type]
             confidence=float(plan.get("confidence") or 0.8),
-            explanation=explanation,
-            metadata=params,
+            explanation=draft.explanation,
+            metadata=draft.params,
         )
 
         return self.last_action_ir.dsl
+
+    def _plan_url(self, plan: dict[str, Any], text: str) -> Optional[str]:
+        """URL from the plan entities, or else from the text."""
+        entities = plan.get("entities")
+        if isinstance(entities, dict):
+            candidate = entities.get("url") or entities.get("target")
+            if isinstance(candidate, str) and candidate.strip():
+                return candidate.strip()
+        return self._extract_url(text)
+
+    def _detect_intents(self, text: str) -> _BrowserIntents:
+        explore_content, content_type = self._should_explore_for_content(text)
+        has_save_keyword = self._has_save_to_file_action(text)
+        save_filename = self._extract_save_filename(text)
+        return _BrowserIntents(
+            fill_form=self._has_fill_form_action(text),
+            explore_forms=self._should_explore_for_forms(text),
+            explore_content=explore_content,
+            content_type=content_type,
+            type_text=self._has_type_action(text),
+            press_enter=self._has_press_enter(text),
+            submit=self._has_submit_action(text),
+            extract_article=self._has_extract_article_action(text),
+            extract_companies=self._has_extract_companies_action(text),
+            deep_extraction=self._has_deep_website_extraction(text),
+            # Trigger save if keyword found OR filename explicitly mentioned
+            save=has_save_keyword or bool(save_filename),
+            csv=self._has_csv_format(text),
+            save_filename=save_filename,
+        )
+
+    @staticmethod
+    def _add_exploration(draft: _PlanDraft, intents: _BrowserIntents) -> None:
+        """Add form filling and form/content exploration."""
+        url = draft.url
+        explore_form = {"action": "explore_for_form", "intent": "contact"}
+        if intents.fill_form and (intents.explore_forms or _is_site_root(url)):
+            draft.start("dom.explore_and_fill_form", f"browser adapter: explore {url} for contact form and fill",
+                        explore_form, {"action": "fill_form"})
+        elif intents.fill_form:
+            draft.start("dom.goto_and_fill_form", f"browser adapter: goto {url} and fill form", {"action": "fill_form"})
+        elif intents.explore_forms:
+            draft.start("dom.explore_for_form", f"browser adapter: explore {url} for contact form", explore_form)
+
+        # Check for content exploration (but don't duplicate with form exploration)
+        if intents.explore_content and not intents.fill_form and not intents.extract_companies:
+            kind = intents.content_type
+            draft.start(f"dom.explore_for_{kind}", f"browser adapter: explore {url} for {kind}",
+                        {"action": "explore_for_content", "content_type": kind})
+
+    @staticmethod
+    def _add_company_extraction(draft: _PlanDraft, intents: _BrowserIntents) -> None:
+        """Add company extraction, deep (via profiles) or shallow."""
+        if intents.deep_extraction:
+            draft.params["deep_extraction"] = True
+            draft.append({"action": "extract_company_websites_deep", "max_companies": 20},
+                         "extract_company_websites_deep", "extract company websites from profiles")
+        elif intents.extract_companies:
+            draft.params["extract_companies"] = True
+            draft.append({"action": "extract_companies"}, "extract_companies", "extract companies")
+
+    @staticmethod
+    def _add_interaction(draft: _PlanDraft, intents: _BrowserIntents, type_text: Optional[str]) -> None:
+        """Add typing, pressing Enter and submitting."""
+        if type_text and intents.type_text:
+            draft.params["type_text"] = type_text
+            if draft.action_id == "dom.goto":
+                draft.explanation = f"browser adapter: goto {draft.url}"
+            draft.append({"action": "type", "selector": "__auto__", "text": type_text}, "type", f"type '{type_text}'")
+        if intents.press_enter:
+            draft.params["press_key"] = "Enter"
+            draft.append({"action": "press", "key": "Enter"}, "press_enter", "press Enter")
+        if intents.submit:
+            draft.params["submit"] = True
+            draft.append({"action": "submit"}, "submit", "submit")
+
+    def _add_article_extraction(self, draft: _PlanDraft, text: str) -> None:
+        is_plural = self._is_plural_article_request(text)
+        topic = self._extract_article_topic(text)
+
+        action: dict[str, Any] = {"action": "extract_article"}
+        if is_plural:
+            action["mode"] = "list"
+            draft.params["extract_mode"] = "list"
+        if topic:
+            action["topic"] = topic
+            draft.params["article_topic"] = topic
+        draft.params["extract_article"] = True
+
+        if is_plural:
+            draft.append(action, "list_articles", "list articles")
+        else:
+            draft.append(action, "extract_article", "extract article")
+        if topic:
+            draft.explanation = f"{draft.explanation} about '{topic}'"
+
+    def _add_save(self, draft: _PlanDraft, intents: _BrowserIntents, text: str) -> None:
+        """Add saving to a CSV or text file."""
+        default_ext = ".csv" if intents.csv else ".txt"
+        filename = intents.save_filename or _default_save_filename(draft.url, default_ext)
+        action: dict[str, Any] = {
+            "action": "save_to_csv" if intents.csv else "save_to_file",
+            "filename": filename,
+        }
+        draft.params["save_filename"] = filename
+        if self._wants_clipboard(text):
+            action["also_copy"] = True
+        if self._wants_print_terminal(text):
+            action["also_print"] = True
+        draft.append(action, "save", f"save to '{filename}'")
 
     # Supported parameterless actions (no selector/key/text needed)
     _PARAMETERLESS_ACTIONS = {
