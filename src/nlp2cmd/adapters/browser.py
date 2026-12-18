@@ -42,17 +42,37 @@ _SAVE_AS_PATTERNS = (_SAVE_VERB_ANY + r"\b(?:jako|as)\s+(" + _FILE_NAME + ")",)
 
 # An instruction that follows the text to type. Verbs that also occur in normal
 # text need their object ("send the form"), or must end the clause.
+_SUBMIT_TARGET = r"(?:\s+(?:formularz|the\s+form|form|it))?\s*(?:[,.;]|$|(?:oraz|and|i|then|potem)\s)"
 _NEXT_INSTRUCTION = (
     r"(?:\s*,\s*(?:(?:oraz|and|i|then|potem|następnie)\s+)?|\s+(?:oraz|and|i|then|potem|następnie)\s+)"
     r"(?:"
     r"(?:naciśnij|nacisnij|wciśnij|wcisnij|press|hit)\s+(?:enter|return)\b"
-    r"|(?:wyślij|wyslij|prześlij|przeslij|zatwierdź|zatwierdz|submit|send)"
-    r"(?:\s+(?:formularz|the\s+form|form|it))?\s*(?:[,.;]|$|(?:oraz|and|i|then|potem)\s)"
+    rf"|(?:wyślij|wyslij|prześlij|przeslij|zatwierdź|zatwierdz|submit|send){_SUBMIT_TARGET}"
     r"|(?:zapisz|save|write|export)\s+(?:do\s+pliku|w\s+pliku|to\s+(?:a\s+)?file|jako|as|wyniki|dane|results|data)\b"
     r"|(?:skopiuj|kopiuj|copy)\s+(?:do\s+schowka|to\s+(?:the\s+)?clipboard)\b"
     r")"
 )
 _QUOTED_TYPE_TEXT = r"(['\"])((?:(?!\1).)+)\1(?=\s*[.,]?\s*$|\s+(?:w\s+pole|in\s+(?:the\s+)?field)\b|" + _NEXT_INSTRUCTION + ")"
+
+
+# Keep offsets into the original request. A literal may itself contain a full
+# instruction or another URL, but it is data for the surrounding command.
+_QUOTED_VALUE = re.compile(
+    r'''"(?:\\.|[^"\\])*"|(?<!\w)'(?:\\.|[^'\\])*'|[„“][^”"]*[”"]'''
+)
+_ADDRESS = re.compile(
+    r"(?<![\w.-])(?:https?://\S+|"
+    r"[a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+(?::\d+)?(?:[/?#]\S*)?)",
+    re.IGNORECASE,
+)
+_TYPE_VERB = re.compile(r"\b(?:wpisz|type|input|napisz)\b", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class _BrowserRequest:
+    instructions: str
+    url: str | None
+    filename: str | None
 
 
 def _clean_type_text(raw: str) -> Optional[str]:
@@ -207,34 +227,50 @@ class BrowserAdapter(BaseDSLAdapter):
         self._form_data_loader = value
 
     @classmethod
+    def _parse_request(cls, text: str) -> _BrowserRequest:
+        """Separate the destination and file argument from action keywords."""
+        output = cls._find_save_filename(text)
+        filename = output.group(1).strip() if output else None
+        instructions = _QUOTED_VALUE.sub(lambda m: " " * len(m[0]), text)
+        if output:
+            start, end = output.span(1)
+            instructions = instructions[:start] + " " * (end - start) + instructions[end:]
+
+        # An explicit scheme takes precedence over a bare domain. A quoted
+        # destination must be a whole address, outside typing and file arguments.
+        addresses = [m[0].rstrip(".,);") for m in _ADDRESS.finditer(instructions)]
+        if not addresses:
+            for literal in _QUOTED_VALUE.finditer(text):
+                value = literal[0][1:-1]
+                if output and literal.start() <= output.start(1) < literal.end():
+                    continue
+                if _TYPE_VERB.search(instructions[:literal.start()]):
+                    continue
+                if _ADDRESS.fullmatch(value):
+                    addresses.append(value)
+                    break
+        url = next((v for v in addresses if "://" in v), None)
+        if not url and addresses:
+            url = "https://" + addresses[0]
+        # An address may separate two instructions without an explicit comma.
+        commands = _ADDRESS.sub(lambda m: ",".ljust(len(m[0])), instructions)
+        return _BrowserRequest(commands, url, filename)
+
+    @classmethod
     def _extract_url(cls, text: str) -> Optional[str]:
-        t = (text or "").strip()
-        if not t:
-            return None
+        return cls._parse_request(text or "").url
 
-        # Prefer explicit scheme.
-        m = re.search(r"(https?://\S+)", t, flags=re.IGNORECASE)
-        if m:
-            return m.group(1).rstrip(".,)")
-
-        # Domain-like tokens (google.com, example.org/path), but not the name
-        # of the output file ("zapisz do pliku firmy.txt").
-        output_file = cls._find_save_filename(t)
-        for m in re.finditer(
-            r"\b([a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+)(/\S*)?\b",
-            t,
-            flags=re.IGNORECASE,
-        ):
-            host = m.group(1)
-            path = m.group(2) or ""
-            if output_file and output_file.start(1) <= m.start(1) < output_file.end(1):
-                continue
-            return f"https://{host}{path}"
-
-        return None
-    
     def _extract_type_text(self, text: str) -> Optional[str]:
         """Extract text to type from patterns like 'wpisz w pole: nlp2cmd' or 'type: hello'."""
+        # A quoted value can include "and press enter" or other separators.
+        verb = re.match(r"(?:wpisz|type|input|napisz)\b\s*(?:w\s+pole|tekst|text)?\s*:?\s*", text, re.I)
+        if verb:
+            literal = _QUOTED_VALUE.match(text, verb.end())
+            if literal:
+                rest = text[literal.end():]
+                if not rest.strip(" .,\t\n") or re.match(_NEXT_INSTRUCTION, rest, re.I):
+                    return literal[0][1:-1]
+
         patterns = self.form_data_loader.get_type_text_patterns()
         # The patterns expect a space after the verb; accept "type: hello" too.
         text = re.sub(r"\b(wpisz|type|input|napisz)\s*:\s*", r"\1 ", text, flags=re.IGNORECASE)
@@ -245,13 +281,6 @@ class BrowserAdapter(BaseDSLAdapter):
                 return _clean_type_text(m.group(1))
         
         return None
-    
-    @classmethod
-    def _has_type_action(cls, text: str) -> bool:
-        """Check if text contains typing action."""
-        type_keywords = cls.get_form_data_loader().get_nlp_keywords("typing")
-        tl = text.lower()
-        return any(kw in tl for kw in type_keywords)
     
     @staticmethod
     def _should_explore_for_content(text: str) -> tuple[bool, str]:
@@ -282,30 +311,17 @@ class BrowserAdapter(BaseDSLAdapter):
     def _should_explore_for_forms(text: str) -> bool:
         """Check if we should explore the site for forms instead of just checking current page."""
         explore_keywords = [
-            "znajdź formularz", "znajdz formularz", "find form",
+            "znajdź formularz", "znajdz formularz",
             "szukaj formularza", "szukaj kontaktu", "search contact",
             "przeszukaj stronę", "przeszukaj strone", "explore site",
-            "odnajdź formularz", "odnajdz formularz", "locate form",
+            "odnajdź formularz", "odnajdz formularz",
             "znajdź stronę kontaktu", "znajdz strone kontaktu", "szukaj kontaktu",
             "znajdź kontakt", "znajdz kontakt"
         ]
-        text_lower = text.lower()
-        
-        # Also return True if we're asked to fill a form but no specific path is given in URL
-        # handled in generate() logic too
-        return any(kw in text_lower for kw in explore_keywords)
-    
-    @classmethod
-    def _has_fill_form_action(cls, text: str) -> bool:
-        t = (text or "").lower()
-        phrases = cls.get_form_data_loader().get_nlp_keywords("fill_form_phrases")
-        return any(p in t for p in phrases)
-
-    @classmethod
-    def _has_press_enter(cls, text: str) -> bool:
-        t = (text or "").lower()
-        keywords = cls.get_form_data_loader().get_nlp_keywords("press_enter")
-        return any(k in t for k in keywords)
+        words = " ".join(text.lower().split())
+        if re.search(r"\b(?:find|locate) (?:(?:a|the) )?(?:contact )?forms?\b", words):
+            return True
+        return any(kw in words for kw in explore_keywords)
     
     @classmethod
     def _has_form_action(cls, text: str) -> bool:
@@ -313,13 +329,6 @@ class BrowserAdapter(BaseDSLAdapter):
         form_keywords = cls.get_form_data_loader().get_nlp_keywords("form")
         tl = text.lower()
         return any(kw in tl for kw in form_keywords)
-    
-    @classmethod
-    def _has_submit_action(cls, text: str) -> bool:
-        """Check if text contains form submission intent."""
-        submit_keywords = cls.get_form_data_loader().get_nlp_keywords("submit")
-        tl = text.lower()
-        return any(kw in tl for kw in submit_keywords)
     
     @classmethod
     def _has_extract_article_action(cls, text: str) -> bool:
@@ -339,14 +348,20 @@ class BrowserAdapter(BaseDSLAdapter):
     @classmethod
     def _extract_article_topic(cls, text: str) -> Optional[str]:
         """Extract topic/subject from article request (e.g., 'artykuł o polityce' -> 'polityce')."""
-        patterns = cls.get_form_data_loader().get_article_topic_patterns()
-        for pattern in patterns:
-            m = re.search(pattern, text, flags=re.IGNORECASE)
-            if m:
-                topic = m.group(1).strip()
-                # Clean up trailing punctuation
-                topic = re.sub(r'[,;.!?]+$', '', topic).strip()
-                return topic if topic else None
+        # A quoted subject may contain command words or conjunctions. Match
+        # on the masked text and take its value from the original offsets.
+        masked = _QUOTED_VALUE.sub(lambda m: "_" * len(m[0]), text)
+        for pattern in cls.get_form_data_loader().get_article_topic_patterns():
+            match = re.search(pattern, masked, flags=re.IGNORECASE)
+            if match:
+                start, end = match.span(1)
+                following = re.search(_NEXT_INSTRUCTION, masked[start:], re.IGNORECASE)
+                if following:
+                    end = start + following.start()
+                topic = text[start:end].strip().rstrip(",;.!?").strip()
+                if _QUOTED_VALUE.fullmatch(topic):
+                    topic = topic[1:-1]
+                return topic or None
         return None
 
     @classmethod
@@ -382,9 +397,13 @@ class BrowserAdapter(BaseDSLAdapter):
         A quoted or dotted name alone is not enough: it can be text to type.
         """
         schema_patterns = cls.get_form_data_loader().get_save_filename_patterns()
+        literals = [m.span() for m in _QUOTED_VALUE.finditer(text)]
         for pattern in (*_OUTPUT_PATH_PATTERNS, *schema_patterns, *_SAVE_AS_PATTERNS):
-            m = re.search(pattern, text, flags=re.IGNORECASE)
-            if m:
+            for m in re.finditer(pattern, text, flags=re.IGNORECASE):
+                if any(start <= m.start() < end for start, end in literals):
+                    continue
+                if m.start() and text[m.start() - 1] in "/?&=#":
+                    continue
                 _debug(f"_find_save_filename: found '{m.group(1)}'")
                 return m
         return None
@@ -454,24 +473,27 @@ class BrowserAdapter(BaseDSLAdapter):
         text = str(plan.get("text") or plan.get("query") or "")
         _debug(f"generate() text='{text[:120]}...'")
 
-        url = self._plan_url(plan, text)
+        request = self._parse_request(text)
+        url = self._plan_url(plan, request.url)
         if not url:
             _debug("generate(): no URL found, aborting")
             self.last_action_ir = None
             return "# Could not generate command"
         _debug(f"generate(): URL={url}")
 
-        intents = self._detect_intents(text)
+        intents = self._detect_intents(request)
         _debug(f"generate(): intents: {intents}")
 
         draft = _PlanDraft(url)
         self._add_exploration(draft, intents)
         self._add_company_extraction(draft, intents)
-        self._add_interaction(draft, intents, self._extract_type_text(text))
+        verb = _TYPE_VERB.search(request.instructions)
+        typed = self._extract_type_text(text[verb.start():]) if verb and intents.type_text else None
+        self._add_interaction(draft, intents, typed)
         if intents.extract_article:
-            self._add_article_extraction(draft, text)
+            self._add_article_extraction(draft, text, request.instructions)
         if intents.save:
-            self._add_save(draft, intents, text)
+            self._add_save(draft, intents, request.instructions)
         _debug(f"generate(): final actions={[a.get('action') for a in draft.actions]}, action_id={draft.action_id}")
 
         self.last_action_ir = ActionIR(
@@ -487,33 +509,61 @@ class BrowserAdapter(BaseDSLAdapter):
 
         return self.last_action_ir.dsl
 
-    def _plan_url(self, plan: dict[str, Any], text: str) -> Optional[str]:
+    @staticmethod
+    def _plan_url(plan: dict[str, Any], extracted: str | None) -> str | None:
         """URL from the plan entities, or else from the text."""
         entities = plan.get("entities")
         if isinstance(entities, dict):
             candidate = entities.get("url") or entities.get("target")
             if isinstance(candidate, str) and candidate.strip():
                 return candidate.strip()
-        return self._extract_url(text)
+        return extracted
 
-    def _detect_intents(self, text: str) -> _BrowserIntents:
+    @classmethod
+    def _interaction_groups(cls, text: str) -> set[str]:
+        loader = cls.get_form_data_loader()
+        groups = ("fill_form_phrases", "typing", "press_enter", "submit")
+        # Require a positive command at a clause boundary.
+        words = " ".join(text.lower().split())
+        words = re.sub(r"\b(?:not|don['’]t|never|without|nie|bez)\b[^,;.!?]*", " ", words)
+        prefix = (
+            r"(?:^|[,;]\s*|\b(?:and|then|i|oraz|potem|następnie|nastepnie)\s+)"
+            r"(?:(?:please|proszę|prosze)\s+)?"
+        )
+        commands = set()
+        for group in groups:
+            keywords = loader.get_nlp_keywords(group)
+            if group == "fill_form_phrases":
+                # In "znajdź formularz i wypełnij" only the final verb permits filling.
+                keywords = [k.rsplit(" i ", 1)[-1] for k in keywords]
+                keywords = [k for k in keywords if not cls._should_explore_for_forms(k)]
+            choices = "|".join(re.escape(verb.lower()) for verb in keywords if verb.strip())
+            suffix = r"\b" + _SUBMIT_TARGET if group == "submit" else r"\b"
+            if choices and re.search(rf"{prefix}(?:{choices}){suffix}", words):
+                commands.add(group)
+        return commands
+
+    def _detect_intents(self, request: _BrowserRequest) -> _BrowserIntents:
+        text = request.instructions
+        save_filename = request.filename
+        csv = save_filename.lower().endswith(".csv") if save_filename else self._has_csv_format(text)
         explore_content, content_type = self._should_explore_for_content(text)
         has_save_keyword = self._has_save_to_file_action(text)
-        save_filename = self._extract_save_filename(text)
+        commands = self._interaction_groups(text)
         return _BrowserIntents(
-            fill_form=self._has_fill_form_action(text),
+            fill_form="fill_form_phrases" in commands,
             explore_forms=self._should_explore_for_forms(text),
             explore_content=explore_content,
             content_type=content_type,
-            type_text=self._has_type_action(text),
-            press_enter=self._has_press_enter(text),
-            submit=self._has_submit_action(text),
+            type_text="typing" in commands,
+            press_enter="press_enter" in commands,
+            submit="submit" in commands,
             extract_article=self._has_extract_article_action(text),
             extract_companies=self._has_extract_companies_action(text),
             deep_extraction=self._has_deep_website_extraction(text),
             # Trigger save if keyword found OR filename explicitly mentioned
             save=has_save_keyword or bool(save_filename),
-            csv=self._has_csv_format(text),
+            csv=csv,
             save_filename=save_filename,
         )
 
@@ -562,8 +612,8 @@ class BrowserAdapter(BaseDSLAdapter):
             draft.params["submit"] = True
             draft.append({"action": "submit"}, "submit", "submit")
 
-    def _add_article_extraction(self, draft: _PlanDraft, text: str) -> None:
-        is_plural = self._is_plural_article_request(text)
+    def _add_article_extraction(self, draft: _PlanDraft, text: str, instructions: str) -> None:
+        is_plural = self._is_plural_article_request(instructions)
         topic = self._extract_article_topic(text)
 
         action: dict[str, Any] = {"action": "extract_article"}
