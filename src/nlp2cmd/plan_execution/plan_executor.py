@@ -184,9 +184,11 @@ class PlanExecutor:
                 is_tty = bool(getattr(sys.stdin, "isatty", lambda: False)())
             except Exception:
                 is_tty = False
-            should_record_video = confirm and is_tty and ask_for_video_recording(console)[0]
-            if should_record_video:
-                effective_video_dir = ask_for_video_recording(console)[1]
+            should_record_video = False
+            if confirm and is_tty:
+                should_record_video, chosen_dir = ask_for_video_recording(console)
+                if should_record_video:
+                    effective_video_dir = chosen_dir
         
         if should_record_video:
             self.video_recorder = VideoRecorder(output_dir=effective_video_dir)
@@ -415,6 +417,9 @@ class PlanExecutor:
                     resolve_vars_fn=self._get_resolve_fn(),
                     console=console_wrapper,
                 )
+                
+                if orchestrator.opened_page is not None:
+                    page = orchestrator.opened_page
                 
                 if not should_continue:
                     break
