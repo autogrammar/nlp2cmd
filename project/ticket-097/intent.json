@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-097",
+  "summary": "Split saving to a file and repair copying to the clipboard (PLF-145)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-097/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/pipeline_runner_browser_multi_persist.py",
+    "src/nlp2cmd/utils/clipboard.py",
+    "tests/unit/test_save_to_file.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "deb8fe2a3aa2ab23279244325f7964ade787f61a",
+    "targetBranch": "main",
+    "outcome": "Saving results to a file is split into small functions, and copying to the clipboard no longer waits 3 seconds (PLF-145, PLF-164).",
+    "nonGoals": [
+      "The content of the saved file does not change.",
+      "The clipboard code in dom_actions and step_validator is a separate ticket (PLF-165)."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Move copying to a shared function that keeps the error stream in a temporary file instead of a pipe.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/pipeline_runner_browser_multi_persist.py",
+            "src/nlp2cmd/utils/clipboard.py",
+            "tests/unit/test_save_to_file.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_save_to_file.py"
+        ],
+        "evidence": "project/ticket-097/README.md"
+      }
+    ]
+  }
+}
