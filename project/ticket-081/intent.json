@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-081",
+  "summary": "Check the open page before typing a saved password (PLF-159)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P0",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-081/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/step_handlers/session.py",
+    "tests/unit/test_login_page_check.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "bcfa6efcbe99077048de17b48304dd5b9f1bf0aa",
+    "targetBranch": "main",
+    "outcome": "The login step types a saved password only on the website it belongs to (PLF-159, part 2).",
+    "nonGoals": [
+      "The selection of a saved password was fixed in ticket-076."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Compare the saved login with the address of the open page before typing.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/step_handlers/session.py",
+            "tests/unit/test_login_page_check.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_login_page_check.py"
+        ],
+        "evidence": "project/ticket-081/README.md"
+      }
+    ]
+  }
+}
