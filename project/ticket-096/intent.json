@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-096",
+  "summary": "Split RuleBasedPipeline.process (PLF-145)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-096/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/generation/pipeline.py",
+    "tests/unit/test_pipeline_process.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "deb8fe2a3aa2ab23279244325f7964ade787f61a",
+    "targetBranch": "main",
+    "outcome": "RuleBasedPipeline.process is split into steps that can be read and tested alone (PLF-145).",
+    "nonGoals": [
+      "The results of a request do not change."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Decide the route of a request once, then use a plan or a single command.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/generation/pipeline.py",
+            "tests/unit/test_pipeline_process.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_pipeline_process.py"
+        ],
+        "evidence": "project/ticket-096/README.md"
+      }
+    ]
+  }
+}

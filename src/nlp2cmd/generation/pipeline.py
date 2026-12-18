@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from dataclasses import dataclass
 from typing import Any, Optional
 
 from nlp2cmd.utils.data_files import data_file_write_path
@@ -26,6 +27,47 @@ from nlp2cmd.generation.pipeline_components import (
 _DELETE_REQUEST = re.compile(
     r"\s*(?:(?:please|proszę|prosze)\s+)?(?:kubectl\s+)?(?:usuń|usun|skasuj|kasuj|delete|remove)\b"
 )
+
+_BROWSER_TARGET = re.compile(
+    r"otw[oó]rz\s+przegl[aą]dark|uruchom\s+przegl[aą]dark|w[łl][aą]cz\s+przegl[aą]dark"
+    r"|(?:wejd[zź]|przejd[zź]|id[zź])\s+na\s+stron|otw[oó]rz\s+stron"
+    r"|firefox|chrome|chromium|safari|edge"
+    r"|\bhttps?://[^\s'\"]+"
+    r"|\b[a-zA-Z0-9][\w\-]*\.(?:com|org|net|io|ai|dev|pl|app|co|de|uk|eu)(?:/[^\s'\"]*)?\b"
+)
+# "otwórz X i Y": more than one step
+_CHAIN = re.compile(r"\b(?:i|potem|nast[eę]pnie|po\s+czym|then)\b")
+_UNKNOWN_COMMAND = "echo 'Unknown command - could not parse intent'"
+
+
+def _has_any(text: str, *words: str) -> bool:
+    return any(word in text for word in words)
+
+
+@dataclass(frozen=True)
+class _Request:
+    """What the text says about the route through the pipeline."""
+
+    text: str
+    lower: str
+    api_key: bool  # store an API key in .env
+    single_browser_step: bool  # the cache and the planner could misread it, e.g. openrouter.ai as "route"
+    cacheable: bool
+
+    @classmethod
+    def parse(cls, text: str) -> _Request:
+        lower = str(text or "").lower()
+        api_key = ".env" in lower and _has_any(lower, "klucz", "key", "api", "token")
+        canvas = _has_any(lower, "jspaint", "excalidraw") and _has_any(
+            lower, "narys", "rysuj", "draw", "rysunek", "paint"
+        )
+        open_firefox = "firefox" in lower and _has_any(
+            lower, "już", "juz", "otwart", "existing", "already open"
+        )
+        single = bool(
+            _BROWSER_TARGET.search(lower) and not (api_key or canvas or _CHAIN.search(lower))
+        )
+        return cls(text, lower, api_key, single, cacheable=not (single or open_firefox or canvas))
 
 
 class RuleBasedPipeline:
@@ -112,204 +154,137 @@ class RuleBasedPipeline:
             PipelineResult with generated command and metadata
         """
         start_time = time.time()
-        
         result = PipelineResult(input_text=text)
+        request = _Request.parse(text)
 
-        # If this clearly looks like a browser/navigation query, do not route it through
-        # multi-step cache / decomposer. Those layers can misclassify (e.g. openrouter.ai -> "route").
-        # Exception: allow multi-step planner for API-key/.env setup workflows.
-        text_lower = str(text or "").lower()
-        force_single_step_browser = False
-        is_canvas_workflow = False
         try:
-            import re as _re
-
-            is_key_env_workflow = (
-                (".env" in text_lower)
-                and any(w in text_lower for w in ["klucz", "key", "api", "token"])
-            )
-
-            wants_existing_firefox = (
-                ("firefox" in text_lower)
-                and any(p in text_lower for p in ["już", "juz", "otwart", "otwarty", "otwarte", "existing", "already open"])
-            )
-
-            is_canvas_workflow = (
-                ("jspaint" in text_lower or "jspaint.app" in text_lower or "excalidraw" in text_lower)
-                and any(w in text_lower for w in ["narys", "rysuj", "draw", "rysunek", "paint"])
-            )
-
-            browser_phrases = [
-                r"otw[oó]rz\s+przegl[aą]dark",
-                r"uruchom\s+przegl[aą]dark",
-                r"w[łl][aą]cz\s+przegl[aą]dark",
-                r"(?:wejd[zź]|przejd[zź]|id[zź])\s+na\s+stron",
-                r"otw[oó]rz\s+stron",
-                r"firefox|chrome|chromium|safari|edge",
-            ]
-            has_browser_phrase = any(_re.search(p, text_lower) for p in browser_phrases)
-            has_url = bool(_re.search(r"\bhttps?://[^\s'\"]+", text_lower))
-            has_domain = bool(
-                _re.search(
-                    r"\b[a-zA-Z0-9][\w\-]*\.(?:com|org|net|io|ai|dev|pl|app|co|de|uk|eu)(?:/[^\s'\"]*)?\b",
-                    text_lower,
-                )
-            )
-
-            # Check for multi-step chain signals (don't force single-step for these)
-            chain_signals = [
-                r"\bi\b",                    # "otwórz X i Y"
-                r"\bpotem\b",
-                r"\bnast[eę]pnie\b",
-                r"\ba\s+potem\b",
-                r"\bpo\s+czym\b",
-                r"\bthen\b",
-                r"\band\s+then\b",
-            ]
-            has_chain_signal = any(_re.search(p, text_lower) for p in chain_signals)
-
-            if (has_browser_phrase or has_url or has_domain) and (not is_key_env_workflow) and (not has_chain_signal) and (not is_canvas_workflow):
-                force_single_step_browser = True
-        except Exception:
-            force_single_step_browser = False
-            is_canvas_workflow = False
-        
-        try:
-            # ═══ LAYER 0: Multi-Step Schema Cache ═══
-            if self.evolutionary_cache and (not force_single_step_browser) and (not wants_existing_firefox) and (not is_canvas_workflow):
-                cached_plan = self.evolutionary_cache.lookup_multistep(text)
-                if cached_plan:
-                    # Safety/compatibility: ignore stale cached plans for API-key workflows
-                    # (older cache entries may contain extract_api_key, which we no longer execute).
-                    try:
-                        if (".env" in text_lower) and any(w in text_lower for w in ["klucz", "key", "api", "token"]):
-                            if any(getattr(s, "action", "") == "extract_api_key" for s in (cached_plan.steps or [])):
-                                cached_plan = None
-                    except Exception:
-                        pass
-
-                if cached_plan:
-                    result.domain = "multi_step"
-                    result.intent = "cached_plan"
-                    result.action_plan = cached_plan
-                    result.confidence = cached_plan.confidence
-                    result.detection_confidence = cached_plan.confidence
-                    result.success = True
-                    result.source = "multistep_cache"
-                    result.latency_ms = (time.time() - start_time) * 1000
-                    self.metrics.record_result(result)
-                    return result
-
-            # ═══ LAYER 0.5: Complex Query Detection ═══
-            if self.complex_detector and (not force_single_step_browser):
-                complexity = self.complex_detector.analyze(text)
-                if complexity.is_complex and self.action_planner:
-                    # ═══ LAYER 0.7: Action Planner ═══
-                    plan = self.action_planner.decompose_sync(
-                        text, complexity.intents
-                    )
-                    if plan and plan.steps:
-                        # ═══ LAYER 0.9: Auto-cache schema ═══
-                        if self.evolutionary_cache:
-                            self.evolutionary_cache.store_multistep(text, plan)
-
-                        result.domain = "multi_step"
-                        result.intent = plan.source
-                        result.action_plan = plan
-                        result.confidence = plan.confidence
-                        result.detection_confidence = plan.confidence
-                        result.success = True
-                        result.source = plan.source
-                        result.latency_ms = (time.time() - start_time) * 1000
-                        self.metrics.record_result(result)
-                        return result
-
-            # ═══ LAYER 1-11: Standard single-command pipeline ═══
-            # Step 1: Intent detection
-            detection = self.detector.detect(text)
-            if not detection.matched:
-                # Fallback for completely unknown input
-                result.command = "echo 'Unknown command - could not parse intent'"
-                result.success = False
-                result.errors.append("No intent detected")
+            if self._use_plan(result, request):
+                result.latency_ms = (time.time() - start_time) * 1000
+                self.metrics.record_result(result)
                 return result
-            
-            result.domain = detection.domain
-            result.intent = detection.intent
-            if (result.domain, result.intent) == ("kubernetes", "get") and _DELETE_REQUEST.match(text_lower):
-                result.intent = "delete"  # the detector only looks at the resource name
-            result.detection_confidence = detection.confidence
-            
-            # Step 2: Entity extraction
-            extraction = self._process_with_detection(text, detection)
-            if extraction:
-                result.entities = extraction.entities
-                result.metadata.update(extraction.metadata or {})
-            else:
-                # Fallback: use entities from detection if extraction fails
-                result.entities = detection.entities or {}
-            
-            # Step 3: Command generation
-            # For complex domains like browser, use the adapter if possible
-            if result.domain == 'browser':
-                try:
-                    from nlp2cmd.adapters import BrowserAdapter
-                    adapter = BrowserAdapter()
-                    plan = {
-                        "text": text,
-                        "intent": result.intent,
-                        "entities": result.entities,
-                        "confidence": result.detection_confidence
-                    }
-                    result.command = adapter.generate(plan)
-                    result.success = True
-                    result.confidence = result.detection_confidence
-                    result.source = "adapter"
-                    return result
-                except Exception as adapter_err:
-                    result.warnings.append(f"Browser adapter failed, falling back to template: {adapter_err}")
-
-            # Map unsupported domains to shell for basic functionality
-            effective_domain = result.domain
-            if effective_domain not in self.template_generator.templates:
-                effective_domain = 'shell'
-                result.warnings.append(f"Mapped unsupported domain '{result.domain}' to 'shell'")
-            
-            template_result = self.template_generator.generate(
-                intent=result.intent,
-                entities=result.entities,
-                domain=effective_domain,
-            )
-            
-            if template_result.success:
-                result.command = template_result.command
-                result.template_used = template_result.template_used
-                result.success = True
-                result.confidence = min(detection.confidence, template_result.confidence)
-            else:
-                # Fallback for unknown intents - provide a basic response
-                if result.domain == "unknown" or result.intent == "unknown":
-                    result.command = "echo 'Unknown command - could not parse intent'"
-                    result.success = False
-                else:
-                    result.errors.extend(template_result.errors)
-                    result.warnings.extend(template_result.warnings)
-            
+            if self._use_single_command(result, request):
+                return result
         except Exception as e:
             result.errors.append(f"Pipeline error: {e}")
-        
-        # Calculate latency
+
         result.latency_ms = (time.time() - start_time) * 1000
-        
-        # Record metrics
         self.metrics.record_result(result)
-        
-        # Persist results if enabled
         if self.persist_results and result.success:
             self._persist_result(result)
-        
         return result
-    
+
+    def _use_plan(self, result: PipelineResult, request: _Request) -> bool:
+        """Fill the result with a cached or a new plan of several steps."""
+        plan = self._cached_plan(request)
+        if plan:
+            intent, source = "cached_plan", "multistep_cache"
+        else:
+            plan = self._new_plan(request)
+            if not plan:
+                return False
+            intent = source = plan.source
+        result.domain = "multi_step"
+        result.intent = intent
+        result.action_plan = plan
+        result.confidence = result.detection_confidence = plan.confidence
+        result.success = True
+        result.source = source
+        return True
+
+    def _cached_plan(self, request: _Request) -> Any:
+        if not (self.evolutionary_cache and request.cacheable):
+            return None
+        plan = self.evolutionary_cache.lookup_multistep(request.text)
+        # Older entries may contain extract_api_key, which is no longer executed.
+        if plan and request.api_key and any(
+            getattr(step, "action", "") == "extract_api_key" for step in getattr(plan, "steps", None) or []
+        ):
+            return None
+        return plan
+
+    def _new_plan(self, request: _Request) -> Any:
+        if request.single_browser_step or not self.complex_detector:
+            return None
+        complexity = self.complex_detector.analyze(request.text)
+        if not (complexity.is_complex and self.action_planner):
+            return None
+        plan = self.action_planner.decompose_sync(request.text, complexity.intents)
+        if not (plan and plan.steps):
+            return None
+        if self.evolutionary_cache:
+            self.evolutionary_cache.store_multistep(request.text, plan)
+        return plan
+
+    def _use_single_command(self, result: PipelineResult, request: _Request) -> bool:
+        """Fill the result with one command.
+
+        Returns True for an unknown request and for a command of the browser
+        adapter. These results are not recorded in the metrics.
+        """
+        detection = self.detector.detect(request.text)
+        if not detection.matched:
+            result.command = _UNKNOWN_COMMAND
+            result.success = False
+            result.errors.append("No intent detected")
+            return True
+
+        result.domain = detection.domain
+        result.intent = detection.intent
+        if (result.domain, result.intent) == ("kubernetes", "get") and _DELETE_REQUEST.match(request.lower):
+            result.intent = "delete"  # the detector only looks at the resource name
+        result.detection_confidence = detection.confidence
+
+        extraction = self._process_with_detection(request.text, detection)
+        if extraction:
+            result.entities = extraction.entities
+            result.metadata.update(extraction.metadata or {})
+        else:
+            result.entities = detection.entities or {}
+
+        if result.domain == "browser" and self._use_browser_adapter(result):
+            return True
+        self._use_template(result)
+        return False
+
+    def _use_browser_adapter(self, result: PipelineResult) -> bool:
+        try:
+            from nlp2cmd.adapters import BrowserAdapter
+
+            result.command = BrowserAdapter().generate({
+                "text": result.input_text,
+                "intent": result.intent,
+                "entities": result.entities,
+                "confidence": result.detection_confidence,
+            })
+        except Exception as e:
+            result.warnings.append(f"Browser adapter failed, falling back to template: {e}")
+            return False
+        result.success = True
+        result.confidence = result.detection_confidence
+        result.source = "adapter"
+        return True
+
+    def _use_template(self, result: PipelineResult) -> None:
+        domain = result.domain
+        if domain not in self.template_generator.templates:
+            domain = "shell"
+            result.warnings.append(f"Mapped unsupported domain '{result.domain}' to 'shell'")
+
+        rendered = self.template_generator.generate(
+            intent=result.intent, entities=result.entities, domain=domain
+        )
+        if rendered.success:
+            result.command = rendered.command
+            result.template_used = rendered.template_used
+            result.success = True
+            result.confidence = min(result.detection_confidence, rendered.confidence)
+        elif "unknown" in (result.domain, result.intent):
+            result.command = _UNKNOWN_COMMAND
+            result.success = False
+        else:
+            result.errors.extend(rendered.errors)
+            result.warnings.extend(rendered.warnings)
+
     def process_steps(self, text: str) -> list[PipelineResult]:
         """Process text step by step for multi-step commands."""
         sentences = self._split_sentences(text)
