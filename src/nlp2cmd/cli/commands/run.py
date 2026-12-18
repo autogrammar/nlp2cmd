@@ -596,7 +596,6 @@ def handle_run_mode(
 
         try:
             _verbose_log("Starting browser automation try block")
-            print("DEBUG: Entering try block", file=sys.stderr, flush=True)
             browser_adapter = BrowserAdapter()
             _verbose_log("BrowserAdapter created successfully")
             from nlp2cmd.validators.factory import build_transform_validator

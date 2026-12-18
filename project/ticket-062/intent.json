@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-062",
+  "summary": "Print debug messages only when debugging is enabled (PLF-150)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-062/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/automation/schema_fallback.py",
+    "src/nlp2cmd/cli/commands/run.py",
+    "src/nlp2cmd/pipeline_runner_plans.py",
+    "tests/unit/test_no_unguarded_debug_prints.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f9a7ffe2006964d5c417a22a9ea00de414224303",
+    "targetBranch": "main",
+    "outcome": "nlp2cmd prints debug messages only when debugging is enabled (PLF-150).",
+    "nonGoals": [
+      "No change to the messages that are already guarded by a debug flag."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Route the messages through the existing _debug helper or the module logger, and remove the ones that repeat the next log line.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/cli/commands/run.py",
+            "src/nlp2cmd/pipeline_runner_plans.py",
+            "src/nlp2cmd/automation/schema_fallback.py",
+            "tests/unit/test_no_unguarded_debug_prints.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_no_unguarded_debug_prints.py"
+        ],
+        "evidence": "project/ticket-062/README.md"
+      }
+    ]
+  }
+}
