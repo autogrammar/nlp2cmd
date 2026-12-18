@@ -256,6 +256,16 @@
       "analiza zapytania",
       "optymalizacja",
       "performance"
+    ],
+    "join": [
+      "inner join",
+      "join",
+      "po\u0142\u0105cz tabele",
+      "z\u0142\u0105cz tabele",
+      "join tables",
+      "\u0142\u0105czenie tabel",
+      "relacja mi\u0119dzy",
+      "złącz"
     ]
   },
   "shell": {
@@ -465,7 +475,9 @@
       "kamery pod\u0142\u0105czone do sieci lokalnej",
       "kamery w sieci lokalnej",
       "wyszukaj kamery w sieci",
-      "sprawd\u017a kamery w sieci"
+      "sprawd\u017a kamery w sieci",
+      "kamer",
+      "webcam"
     ],
     "network": [
       "ping",
@@ -496,7 +508,21 @@
       "network scan",
       "port scan",
       "port scanner",
-      "pr\u0119dko\u015b\u0107 internetu"
+      "pr\u0119dko\u015b\u0107 internetu",
+      "kamera",
+      "kamery",
+      "znajd\u017a kamery",
+      "kamery sieciowe",
+      "ip camera",
+      "ip cameras",
+      "network camera",
+      "network cameras",
+      "pod\u0142\u0105czone kamery",
+      "kamery pod\u0142\u0105czone",
+      "lokalne kamery",
+      "kamery w sieci",
+      "wyszukaj kamery",
+      "sprawd\u017a kamery"
     ],
     "archive": [
       "spakuj",
@@ -818,6 +844,92 @@
       "search file",
       "locate file",
       "locate files"
+    ],
+    "network_scan": [
+      "skanuj sie\u0107",
+      "nmap",
+      "znajd\u017a urz\u0105dzenia",
+      "skanowanie sieci",
+      "wyszukaj urządzenia",
+      "scan network",
+      "network scan",
+      "port scan",
+      "port scanner"
+    ],
+    "list_processes": [
+      "procesy",
+      "ps",
+      "uruchomione procesy",
+      "running processes",
+      "dzia\u0142aj\u0105ce procesy",
+      "poka\u017c procesy",
+      "list processes",
+      "show processes"
+    ],
+    "disk_usage": [
+      "miejsce na dysku",
+      "disk space",
+      "df",
+      "du",
+      "rozmiar dysku",
+      "wolne miejsce",
+      "disk usage",
+      "sprawd\u017a dysk"
+    ],
+    "search": [
+      "grep",
+      "wyszukaj tekst",
+      "find text",
+      "szukaj w pliku",
+      "pattern",
+      "znajdź słowo",
+      "search in file",
+      "szukaj w logach",
+      "find in logs"
+    ],
+    "copy": [
+      "skopiuj",
+      "kopiuj",
+      "cp",
+      "copy file",
+      "skopiuj plik",
+      "copy",
+      "kopiuj plik"
+    ],
+    "move": [
+      "przenie\u015b",
+      "mv",
+      "move file",
+      "przenie\u015b plik",
+      "move",
+      "przesuń plik"
+    ],
+    "delete": [
+      "usu\u0144 plik",
+      "rm",
+      "delete file",
+      "usu\u0144",
+      "skasuj plik",
+      "remove file",
+      "stary plik"
+    ],
+    "chmod": [
+      "zmie\u0144 uprawnienia",
+      "chmod",
+      "uprawnienia",
+      "permissions",
+      "zmień prawa",
+      "change permissions"
+    ],
+    "compress": [
+      "spakuj",
+      "skompresuj",
+      "zip",
+      "tar",
+      "compress",
+      "archiwum",
+      "spakuj folder",
+      "pack folder"
     ]
   },
   "browser": {
@@ -925,6 +1037,27 @@
       "provide data",
       "zarejestruj si\u0119",
       "register"
+    ],
+    "find_form": [
+      "znajdź formularz",
+      "znajdz formularz",
+      "szukaj formularza",
+      "find form",
+      "search form",
+      "locate form",
+      "znajdź stronę kontaktu",
+      "znajdz strone kontaktu",
+      "szukaj kontaktu",
+      "znajdź kontakt"
+    ],
+    "explore_and_fill": [
+      "znajdź formularz i wypełnij",
+      "znajdz formularz i wypelnij",
+      "znajdź stronę kontaktu i wypełnij",
+      "znajdz strone kontaktu i wypelnij",
+      "find form and fill",
+      "szukaj kontaktu i wypełnij",
+      "szukaj kontaktu i wypelnij"
     ]
   },
   "utility": {
@@ -1627,6 +1760,14 @@
       "container stats",
       "zu\u017cycie zasob\u00f3w",
       "resource usage"
+    ],
+    "compose_up": [
+      "docker compose",
+      "docker-compose",
+      "compose up",
+      "uruchom compose",
+      "docker compose up",
+      "docker-compose up"
     ]
   },
   "kubernetes": {
@@ -1774,6 +1915,31 @@
       "informacje o klastrze",
       "cluster info",
       "kubectl cluster-info dump"
+    ],
+    "create_service": [
+      "utwórz serwis",
+      "create service",
+      "nowy serwis",
+      "kubectl create service",
+      "expose service"
+    ],
+    "create_configmap": [
+      "utwórz configmap",
+      "create configmap",
+      "nowy configmap",
+      "kubectl create configmap"
+    ],
+    "create_secret": [
+      "utwórz secret",
+      "create secret",
+      "nowy secret",
+      "kubectl create secret"
+    ],
+    "create_ingress": [
+      "utwórz ingress",
+      "create ingress",
+      "nowy ingress",
+      "kubectl create ingress"
     ]
   },
   "dql": {
@@ -1938,7 +2104,13 @@
   "help_system": {
     "man": ["man", "manual", "pomoc", "dokumentacja"],
     "info": ["info", "info page"],
-    "help": ["help", "--help", "jak u\u017cywa\u0107", "u\u017cycie komendy"],
+    "help": [
+      "help",
+      "--help",
+      "jak u\u017cywa\u0107",
+      "u\u017cycie komendy",
+      "użycie"
+    ],
     "apropos": ["apropos", "szukaj w manualu"],
     "whatis": ["whatis", "co to jest"]
   },
