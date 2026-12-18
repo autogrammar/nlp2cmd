@@ -517,23 +517,21 @@ The metadata-only route preserves the homepage and Pages configuration.
 
 | Document | Description |
 |----------|-------------|
-| [Project Structure](PROJECT_STRUCTURE.md) | Architecture and module organization |
+| [Documentation index](docs/README.md) | Project documentation and reports |
 | [Installation Guide](INSTALLATION.md) | Setup instructions |
-| [User Guide](docs/guides/user-guide.md) | Complete usage tutorial |
-| [CLI Reference](docs/cli-reference.md) | CLI documentation |
-| [Python API](docs/python-api.md) | Python API guide |
-| [Examples Guide](docs/examples-guide.md) | Examples overview |
-| [Keyword Detection](docs/KEYWORD_DETECTION_FLOW.md) | Intent detection pipeline |
-| [Web Schema Guide](docs/WEB_SCHEMA_GUIDE.md) | Browser automation |
-| [Cache Management](docs/CACHE_MANAGEMENT.md) | Caching system |
-| [Desktop Automation](docs/DESKTOP_GUI_AUTOMATION.md) | Desktop GUI control |
+| [User Guide](docs/user-guide/user-guide.md) | Complete usage tutorial |
+| [CLI Reference](docs/reference/cli-reference.md) | CLI documentation |
+| [Python API](docs/reference/python-api.md) | Python API guide |
+| [Examples Guide](docs/reference/examples-guide.md) | Examples overview |
+| [Keyword Detection](docs/architecture/KEYWORD_DETECTION_FLOW.md) | Intent detection pipeline |
+| [Web Schema Guide](docs/architecture/web-automation.md) | Browser automation |
+| [Desktop Automation](docs/architecture/DESKTOP_GUI_AUTOMATION.md) | Desktop GUI control |
 | [LLM Router Config](config/README.md) | Multi-model routing, fallbacks, specialization |
-| [Canvas Drawing](docs/CANVAS_DRAWING.md) | jspaint.app drawing |
-| [Firefox Sessions](docs/FIREFOX_SESSION_INJECTION.md) | Session injection |
-| [Evolutionary Cache](docs/EVOLUTIONARY_CACHE.md) | Self-learning cache |
-| [Stream Protocols](docs/STREAM_PROTOCOLS.md) | SSH, RTSP, VNC, etc. |
-| [Service Mode](docs/SERVICE_MODE.md) | HTTP API service |
-| [nlp2dsl packages](../nlp2dsl/packages/README.md) | IntentIR, planner, Propact bridge |
+| [Canvas Drawing](docs/architecture/CANVAS_DRAWING.md) | jspaint.app drawing |
+| [Firefox Sessions](docs/development/FIREFOX_SESSION_INJECTION.md) | Session injection |
+| [Stream Protocols](docs/development/STREAM_PROTOCOLS.md) | SSH, RTSP, VNC, etc. |
+| [Service Mode](docs/development/SERVICE_MODE.md) | HTTP API service |
+| [nlp2dsl packages](https://github.com/autogrammar/nlp2dsl/blob/main/packages/README.md) | IntentIR, planner, Propact bridge |
 | [Contributing](CONTRIBUTING.md) | Development guidelines |
 
 ## License

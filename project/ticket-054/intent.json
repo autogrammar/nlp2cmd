@@ -1,0 +1,74 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-054",
+  "summary": "Adopt the wellmanifest/docs standard in nlp2cmd",
+  "workstream": "governance",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-054/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    ".governance/docs.json",
+    "README.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "ec88712b29c400bef3a5dd5823791f30dc3e97c8",
+    "targetBranch": "main",
+    "outcome": "nlp2cmd pins the wellmanifest/docs standard in .governance/docs.json, and every relative link in README.md points to an existing file.",
+    "nonGoals": [
+      "No edit of hash-managed files, including .governance/managed-copies.json.",
+      "No conversion of existing documents to the docs profile."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add the adoption pin for the published docs revision and repair the README documentation table.",
+      "components": [
+        {
+          "name": "governance",
+          "paths": [
+            ".governance/docs.json",
+            "README.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m json.tool .governance/docs.json"
+        ],
+        "evidence": "project/ticket-054/README.md"
+      }
+    ]
+  }
+}
