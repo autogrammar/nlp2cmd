@@ -1,0 +1,88 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-069",
+  "summary": "Keep example package metadata in sync with nlp2cmd (PLF-146)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-069/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "examples/04_domain_specific/__init__.py",
+    "tests/unit/test_example_version.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "a865dad814deea95d1dfba9c837a82d9545153ad",
+    "targetBranch": "main",
+    "outcome": "PLF-146 / #95. Make the example package report the active nlp2cmd version without loading demo scripts. A static example version would fail GOV-VERSION-001 at the next bump.",
+    "nonGoals": [
+      "No release, uploads, dependency changes or protected edits.",
+      "Leave individual demos, package manifests and runtime CLI behavior alone."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 40,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 2,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Use the nlp2cmd version source for the example metadata and expose the domain directories without executing example code. Check version parity and a simulated version change in isolation.",
+      "components": [
+        {
+          "name": "examples",
+          "paths": [
+            "examples/04_domain_specific/__init__.py"
+          ]
+        },
+        {
+          "name": "verification",
+          "paths": [
+            "tests/unit/test_example_version.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this example initializer and its tests in a reviewed change."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/unit/test_example_version.py tests/unit/test_version_probe.py"
+        ],
+        "evidence": "Import the example metadata with no demo modules loaded and verify the source version against the project metadata."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/unit/test_example_version.py tests/unit/test_version_probe.py",
+          "./project/governance-check.sh",
+          "wellman check --json"
+        ],
+        "evidence": "Check that a different active nlp2cmd version is reflected without changing an example literal. Run the existing version tests and the managed checks."
+      }
+    ]
+  }
+}
