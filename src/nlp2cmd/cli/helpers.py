@@ -256,7 +256,8 @@ def _maybe_install_playwright(msg: str, runner: ExecutionRunner, *, auto_install
     install_cmd = f"{py} -m playwright install chromium"
 
     if not auto_install:
-        if not runner.confirm_execution(pip_cmd):
+        pip_cmd = runner.confirm_command(pip_cmd)
+        if pip_cmd is None:
             return False
 
     res1 = runner.run_command(pip_cmd, stream_output=True)
@@ -264,7 +265,8 @@ def _maybe_install_playwright(msg: str, runner: ExecutionRunner, *, auto_install
         return False
 
     if not auto_install:
-        if not runner.confirm_execution(install_cmd):
+        install_cmd = runner.confirm_command(install_cmd)
+        if install_cmd is None:
             return False
 
     res2 = runner.run_command(install_cmd, stream_output=True)

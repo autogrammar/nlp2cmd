@@ -1,0 +1,75 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-101",
+  "summary": "Run the edited command and respect the timeout (PLF-169, PLF-170)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-101/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/cli/helpers.py",
+    "src/nlp2cmd/execution/runner.py",
+    "tests/unit/test_run_command.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "c78ef754185680c75f2ac8eab842d856d6bb0d65",
+    "targetBranch": "main",
+    "outcome": "The command that the user edited is the one that runs, and the timeout stops a command (PLF-169, PLF-170, PLF-145).",
+    "nonGoals": [
+      "Automatic recovery after a failure (PLF-171) and square brackets in the output (PLF-172)."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 35,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Return the confirmed command from a new method confirm_command, and read both output streams in threads with a queue.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/execution/runner.py",
+            "src/nlp2cmd/cli/helpers.py",
+            "tests/unit/test_run_command.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_run_command.py"
+        ],
+        "evidence": "project/ticket-101/README.md"
+      }
+    ]
+  }
+}
