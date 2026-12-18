@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-051",
+  "summary": "Split FormHandler.detect_form_fields into focused scan helpers (PLF-130)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-051/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/web_schema/form_handler.py",
+    "tests/unit/test_form_handler_detect_fields.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d7f0847205a2bfebcb40a328b210b21ee064fb8f",
+    "targetBranch": "main",
+    "outcome": "FormHandler.detect_form_fields delegates each element kind (form scope, inputs, textareas, contenteditable, div inputs, selects) to focused helpers; its radon CC drops from 37 to 1 and the detected fields, their order and the debug log are unchanged (PLF-130).",
+    "nonGoals": [
+      "No change to the detected fields, selectors, labels, debug log or exception handling, including the existing repeat of <form> inputs by the page-wide scan."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Move the nested _css_path/_add_field closures to module-level helpers and split the scan loops into private FormHandler methods; detect_form_fields keeps its signature and call order.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/web_schema/form_handler.py",
+            "tests/unit/test_form_handler_detect_fields.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_form_handler_detect_fields.py"
+        ],
+        "evidence": "project/ticket-051/README.md"
+      }
+    ]
+  }
+}
