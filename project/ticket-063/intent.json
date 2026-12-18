@@ -1,0 +1,90 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-063",
+  "summary": "Check installed wheels and document runtime changes (PLF-146)",
+  "workstream": "governance",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-063/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "CHANGELOG.md",
+    "scripts/check_installed_wheel.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "bd2c2a4575bb1299d16e0f4351205fba86936fd5",
+    "targetBranch": "main",
+    "outcome": "PLF-146 / #95. Give reviewers a repeatable, offline check of an installed distribution and summarize the changes planned for 1.1.29.",
+    "nonGoals": [
+      "No uploads, tags, releases, host changes or edits to protected policy.",
+      "The integration ticket owns the version projections and the maintenance summary."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 55,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 2,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Check a supplied local wheel against the installed package, exercise the search and output paths with synthetic inputs in an isolated directory and document the user-visible changes. No credentials or live browser are needed.",
+      "components": [
+        {
+          "name": "verification",
+          "paths": [
+            "scripts/check_installed_wheel.py"
+          ]
+        },
+        {
+          "name": "history",
+          "paths": [
+            "CHANGELOG.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the offline check and its companion change notes through independent review."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m build --wheel --no-isolation --outdir \"$DIST\"",
+          "python -IB scripts/check_installed_wheel.py \"$WHEEL\" \"$EMPTY_RUN_DIR\""
+        ],
+        "evidence": "Verify this checkout's wheel in clean Python 3.11 and 3.12 environments and ensure a mismatched artifact is rejected."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m build --wheel --no-isolation --outdir \"$DIST\"",
+          "python -IB scripts/check_installed_wheel.py \"$WHEEL\" \"$EMPTY_RUN_DIR\"",
+          "./project/governance-check.sh",
+          "wellman check --json"
+        ],
+        "evidence": "Record the fixes included in the proposed 1.1.29 changelog and run the managed checks."
+      }
+    ]
+  }
+}
