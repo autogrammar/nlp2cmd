@@ -34,12 +34,24 @@ from nlp2cmd.generation.templates import (
 )
 
 
+# Placeholders that may stay empty; a command without any other value is incomplete
+_OPTIONAL_PLACEHOLDERS = frozenset({
+    'flags', 'type_flag', 'name_flag', 'size_flag', 'time_flag', 'exec_flag',
+})
+_OPTIONAL_BY_DOMAIN = {
+    'sql': frozenset({'where', 'order', 'limit'}),
+    'docker': frozenset({'ports', 'command'}),
+    'kubernetes': frozenset({'namespace', 'selector', 'output', 'follow', 'container'}),
+}
+_EDITORS = frozenset({'emacs', 'nano', 'vim'})
 # Words that can follow "pod" or "deployment" without being its name
 _NOT_A_RESOURCE_NAME = frozenset({
     'and', 'do', 'from', 'i', 'in', 'logs', 'named', 'na', 'o', 'on', 'oraz', 'to', 'w', 'with', 'z', 'ze',
 })
 # Templates that use the namespace as a value, not as an option
 _KUBERNETES_BARE_NAMESPACE = frozenset({'config_set_context', 'cp', 'cp_to_pod'})
+# "kubectl get pods" lists every pod; the other actions need a name
+_KUBERNETES_WITHOUT_NAME = frozenset({'get', 'describe'})
 
 
 @dataclass
@@ -215,6 +227,9 @@ class TemplateGenerator:
                 template = override_tpl
 
         # Fill template
+        for name in self._find_missing(template, prepared_entities):
+            if self._is_optional(effective_domain, intent, name):
+                prepared_entities[name] = ''
         filled_template = self._fill_template(template, prepared_entities)
         
         # Clean command
@@ -222,15 +237,27 @@ class TemplateGenerator:
         
         # Find missing entities
         missing = self._find_missing(template, prepared_entities)
+        required = [name for name in missing if not self._is_optional(effective_domain, intent, name)]
+        complete = bool(command.strip()) and not required
         
         return TemplateResult(
-            command=command,
+            command=command if complete else "",
             template_used=template,
             entities_used=prepared_entities,
             missing_entities=missing,
-            success=bool(command.strip()),
-            confidence=1.0 if bool(command.strip()) else 0.0,
+            success=complete,
+            confidence=1.0 if complete else 0.0,
+            errors=[f"Missing for {intent}: {', '.join(dict.fromkeys(required))}"] if required else [],
         )
+    
+    @staticmethod
+    def _is_optional(domain: str, intent: str, name: str) -> bool:
+        """Check if a command is complete without a value for this placeholder."""
+        if domain == 'kubernetes' and name == 'name':
+            return intent in _KUBERNETES_WITHOUT_NAME
+        if intent in _EDITORS and name == 'file':
+            return True
+        return name in _OPTIONAL_PLACEHOLDERS | _OPTIONAL_BY_DOMAIN.get(domain, frozenset())
     
     def _find_alternative_template(
         self,
@@ -700,7 +727,6 @@ class TemplateGenerator:
         result.setdefault('user', '')
         result.setdefault('resource', 'pods')
         result.setdefault('name', '')
-        result.setdefault('replicas', '1')
         result.setdefault('min', '1')
         result.setdefault('max', '3')
         result.setdefault('condition', 'available')
@@ -1078,9 +1104,6 @@ class TemplateGenerator:
     def _shell_intent_permissions_chmod(self, entities: dict[str, Any], result: dict[str, Any]) -> None:
         result['file'] = entities.get('permissions_file') or entities.get('file', '')
 
-    def _shell_intent_process_kill(self, result: dict[str, Any]) -> None:
-        result.setdefault('pid', 'PID')
-
     def _shell_intent_process_background(self, result: dict[str, Any]) -> None:
         result.setdefault('command', 'python script.py')
 
@@ -1197,7 +1220,6 @@ class TemplateGenerator:
     def _apply_shell_process_defaults(self, intent: str, entities: dict[str, Any], result: dict[str, Any]) -> bool:
         process_handlers = {
             'process_user': self._shell_intent_process_user,
-            'process_kill': lambda e, r: self._shell_intent_process_kill(r),
             'process_background': lambda e, r: self._shell_intent_process_background(r),
             'process_script': self._shell_intent_process_script,
         }

@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-083",
+  "summary": "Reject commands without a required value (PLF-158)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-083/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/generation/regex.py",
+    "src/nlp2cmd/generation/template_generator.py",
+    "tests/iterative/test_template_customization.py",
+    "tests/iterative/test_typos_and_variations.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "ced7c1715e821906551ed995d525ac45fd6f0280",
+    "targetBranch": "main",
+    "outcome": "A command without a required value is reported as incomplete, with the name of the missing value (PLF-158, part 2).",
+    "nonGoals": [
+      "The intent detector is in the nlp2cmd-intent package and is not changed here (PLF-160)."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "List the placeholders that may stay empty; any other empty placeholder fails the generation.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/generation/template_generator.py",
+            "src/nlp2cmd/generation/regex.py",
+            "tests/iterative/test_template_customization.py",
+            "tests/iterative/test_typos_and_variations.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/iterative"
+        ],
+        "evidence": "project/ticket-083/README.md"
+      }
+    ]
+  }
+}

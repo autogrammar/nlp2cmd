@@ -305,6 +305,8 @@ class RegexEntityExtractor:
             r'(?:obraz[u]?|image)\s+[`"\']?([\w\-/:\.]+)[`"\']?',
             r'(?:z|from)\s+[`"\']?([\w]+(?:/[\w\-]+)?(?::[\w\.\-]+)?)[`"\']?',
             r'\b(?:run|start|launch)\s+([a-zA-Z0-9][\w\-./:]+)\b',
+            r'\brun\s+-p\s+\d+:\d+\s+([a-zA-Z0-9][\w\-./:]+)\s*$',
+            r'\bdocker\s+uruchom\s+([a-zA-Z0-9][\w\-./:]+)\s*$',
         ],
         'port': [
             r'(?:port[u]?|porcie)\s+(\d+)',
