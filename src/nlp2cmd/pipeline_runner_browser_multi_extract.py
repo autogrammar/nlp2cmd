@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, unquote, urljoin, urlparse
 
 from nlp2cmd.pipeline_runner_browser_multi_state import MultiActionState
 from nlp2cmd.pipeline_runner_utils import RunnerResult, _debug
+from nlp2cmd.utils.company_website import is_company_website
 from nlp2cmd.utils.yaml_compat import yaml
 
 ActionOutcome = RunnerResult | Literal["continue"] | None
@@ -24,23 +25,6 @@ _CITY_LISTING_CANDIDATES = (
     "https://www.oferteo.pl/firmy/gda%C5%84sk",
     "https://www.oferteo.pl/firmy-gdansk",
     "https://www.oferteo.pl/firmy-budowlane/gdansk",
-)
-
-# App stores, social media and link shorteners are not company websites.
-_NOT_COMPANY_WEBSITES = (
-    "apps.apple.com",
-    "play.google.com",
-    "itunes.apple.com",
-    "oferteo.pl",
-    "facebook.com",
-    "instagram.com",
-    "linkedin.com",
-    "twitter.com",
-    "x.com",
-    "youtube.com",
-    "tiktok.com",
-    "goo.gl",
-    "bit.ly",
 )
 
 # Number of links that may lead to a company profile.
@@ -350,9 +334,7 @@ def _company_website(found: Any) -> str:
     if lowered and not lowered.startswith("http") and "." in lowered and "/" not in lowered:
         url = f"https://{url}"  # a bare domain found in the page text
     url = _redirect_target(url) or url
-    if any(domain in url.lower() for domain in _NOT_COMPANY_WEBSITES):
-        return ""
-    return url
+    return url if is_company_website(url) else ""
 
 
 def _return_to_catalog(page: Any, base_url: str) -> None:
