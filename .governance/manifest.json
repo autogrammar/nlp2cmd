@@ -45,7 +45,8 @@
           "docker/novnc/demos/**",
           "examples/**",
           "benchmarks/**",
-          "tools/**"
+          "tools/**",
+          "data/**"
         ]
       },
       "governance": {
