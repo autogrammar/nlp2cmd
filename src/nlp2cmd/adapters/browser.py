@@ -28,6 +28,31 @@ _SAVE_AS_PATTERNS = (
 )
 
 
+# An instruction that follows the text to type. Verbs that also occur in normal
+# text need their object ("send the form"), or must end the clause.
+_NEXT_INSTRUCTION = (
+    r"(?:\s*,\s*(?:(?:oraz|and|i|then|potem|następnie)\s+)?|\s+(?:oraz|and|i|then|potem|następnie)\s+)"
+    r"(?:"
+    r"(?:naciśnij|nacisnij|wciśnij|wcisnij|press|hit)\s+(?:enter|return)\b"
+    r"|(?:wyślij|wyslij|prześlij|przeslij|zatwierdź|zatwierdz|submit|send)"
+    r"(?:\s+(?:formularz|the\s+form|form|it))?\s*(?:[,.;]|$|(?:oraz|and|i|then|potem)\s)"
+    r"|(?:zapisz|save|write|export)\s+(?:do\s+pliku|w\s+pliku|to\s+(?:a\s+)?file|jako|as|wyniki|dane|results|data)\b"
+    r"|(?:skopiuj|kopiuj|copy)\s+(?:do\s+schowka|to\s+(?:the\s+)?clipboard)\b"
+    r")"
+)
+_QUOTED_TYPE_TEXT = r"(['\"])((?:(?!\1).)+)\1(?=\s*[.,]?\s*$|\s+(?:w\s+pole|in\s+(?:the\s+)?field)\b|" + _NEXT_INSTRUCTION + ")"
+
+
+def _clean_type_text(raw: str) -> Optional[str]:
+    """Text to type without enclosing quotes and the instructions after it."""
+    text = raw.strip()
+    quoted = re.match(_QUOTED_TYPE_TEXT, text, flags=re.IGNORECASE)
+    if quoted:
+        return quoted.group(2)
+    text = re.split(_NEXT_INSTRUCTION, text, maxsplit=1, flags=re.IGNORECASE)[0]
+    return text.rstrip(",").strip() or None
+
+
 def _debug(msg: str) -> None:
     """Print debug message to stderr when NLP2CMD_DEBUG=1."""
     if _DEBUG:
@@ -196,15 +221,13 @@ class BrowserAdapter(BaseDSLAdapter):
     def _extract_type_text(self, text: str) -> Optional[str]:
         """Extract text to type from patterns like 'wpisz w pole: nlp2cmd' or 'type: hello'."""
         patterns = self.form_data_loader.get_type_text_patterns()
+        # The patterns expect a space after the verb; accept "type: hello" too.
+        text = re.sub(r"\b(wpisz|type|input|napisz)\s*:\s*", r"\1 ", text, flags=re.IGNORECASE)
 
         for pattern in patterns:
             m = re.search(pattern, text, flags=re.IGNORECASE)
             if m:
-                extracted = m.group(1).strip()
-                # Clean up common trailing phrases
-                extracted = re.sub(r',?\s*(?:oraz|and|i)\s+(?:naciśnij|nacisnij|press|hit)\s+(?:enter|return).*$', '', extracted, flags=re.IGNORECASE)
-                extracted = extracted.rstrip(',').strip()
-                return extracted if extracted else None
+                return _clean_type_text(m.group(1))
         
         return None
     
