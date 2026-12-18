@@ -1,0 +1,88 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-077",
+  "summary": "Check installed browser plans and update the 1.1.29 changelog (PLF-146)",
+  "workstream": "governance",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-077/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "CHANGELOG.md",
+    "scripts/check_installed_wheel.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "742d3bee045ee65731b80e4c3680ed29e3c9d7eb",
+    "targetBranch": "main",
+    "outcome": "PLF-146 / #95. Extend the existing installed-wheel smoke check and unreleased notes after the browser corrections for PLF-151 and PLF-142.",
+    "nonGoals": [
+      "No release, tag, upload, real website, browser, form submission, secrets or protected configuration change.",
+      "No version change, workflow edits, dependency or parser changes."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 50,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 2,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Exercise the installed BrowserAdapter with a company extraction, a quoted argument and a distinct explicit submission. Verify the destination, exact argument, path and step sequence with no external action. Update the unreleased notes with the concrete changes and attribution.",
+      "components": [
+        {
+          "name": "verification",
+          "paths": [
+            "scripts/check_installed_wheel.py"
+          ]
+        },
+        {
+          "name": "changelog",
+          "paths": [
+            "CHANGELOG.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this smoke-test and changelog update in a reviewed change."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -IB scripts/check_installed_wheel.py \"$WHEEL\" \"$EMPTY_RUN_DIRECTORY\""
+        ],
+        "evidence": "Demonstrate the previous false submission on a clean wheel before the quote fix. Verify a fresh corrected wheel on Python 3.11 and 3.12 along with the negative fixtures and the existing checks."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -IB scripts/check_installed_wheel.py \"$WHEEL\" \"$EMPTY_RUN_DIRECTORY\"",
+          "./project/governance-check.sh",
+          "wellman check --json"
+        ],
+        "evidence": "Include the merged PR references in the 1.1.29 unreleased section. Confirm that the version, CLI commands and governance checks agree."
+      }
+    ]
+  }
+}
