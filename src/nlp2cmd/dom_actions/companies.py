@@ -4,6 +4,8 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
+from nlp2cmd.utils.company_website import is_company_website
+
 from .base import DomAction, ActionContext, ActionResult
 from .registry import register_action
 
@@ -365,7 +367,6 @@ class ExtractCompaniesAction(DomAction):
         # If it's a bare domain, normalize to https://
         if ext_low and (not ext_low.startswith("http")) and "." in ext_low and "/" not in ext_low:
             raw_ext = f"https://{raw_ext}"
-            ext_low = raw_ext.lower()
         
         # Decode oferteo redirect links
         try:
@@ -378,19 +379,8 @@ class ExtractCompaniesAction(DomAction):
                         cand = unquote(str(qs[key][0]))
                         if cand.startswith("http"):
                             raw_ext = cand
-                            ext_low = raw_ext.lower()
                             break
         except Exception:
             pass
         
-        # Filter out bad domains
-        bad_domains = [
-            "apps.apple.com", "play.google.com", "itunes.apple.com",
-            "oferteo.pl", "facebook.com", "instagram.com",
-            "linkedin.com", "twitter.com", "x.com", "youtube.com",
-            "tiktok.com", "goo.gl", "bit.ly",
-        ]
-        if any(b in ext_low for b in bad_domains):
-            return None
-        
-        return raw_ext
+        return raw_ext if is_company_website(raw_ext) else None
