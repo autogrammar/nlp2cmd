@@ -1,0 +1,85 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-091",
+  "summary": "Record the published 1.1.29 release in the maintenance summary (PLF-146)",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-091/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/information/maintenance-summary-20261218.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "1d712f63e2434c1da84ca3abef95340db56a9bec",
+    "targetBranch": "main",
+    "outcome": "The maintenance summary describes the published 1.1.29 files and the known gap in the source archive.",
+    "nonGoals": [
+      "No change to the package, its build settings or the data directory."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Update the existing indexed document as revision 3 instead of adding a second report.",
+      "components": [
+        {
+          "name": "evidence",
+          "paths": [
+            "docs/information/maintenance-summary-20261218.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this pull request."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "The hashes equal those in the PyPI JSON for 1.1.29."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "The test fails in archives built from a3a3766 and passes once the file is present."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "The next steps list only open work."
+      }
+    ]
+  }
+}
