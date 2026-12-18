@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-067",
+  "summary": "Split the legacy multi-company extraction (PLF-132)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-067/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/pipeline_runner_browser_multi_extract.py",
+    "tests/unit/test_browser_multi_extract_companies.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "cd2a6982b3a5bcd91846e2c5543b9b70adb85ab5",
+    "targetBranch": "main",
+    "outcome": "The legacy multi-company extraction is split into small functions with the same behaviour (PLF-132).",
+    "nonGoals": [
+      "No change in behaviour. The website filter keeps its substring check, tracked as PLF-155."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Move the browser scripts to constants, the rules without page access to module functions, and the steps that dismiss popups to mixin methods.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/pipeline_runner_browser_multi_extract.py",
+            "tests/unit/test_browser_multi_extract_companies.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_browser_multi_extract_companies.py"
+        ],
+        "evidence": "project/ticket-067/README.md"
+      }
+    ]
+  }
+}
