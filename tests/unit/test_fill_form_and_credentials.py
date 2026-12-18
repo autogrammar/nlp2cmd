@@ -125,7 +125,7 @@ class Reader:
 
 
 def _credential(source):
-    return Credential(url="https://example.com", hostname="example.com", username="user", password="secret", source=source)
+    return Credential(url="https://example.com", hostname="example.com", username="user", password="placeholder", source=source)
 
 
 def _store(*, env=None, keepassxc=None, bitwarden=None):
