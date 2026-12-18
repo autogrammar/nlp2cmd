@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-082",
+  "summary": "Add the missing command patterns to the package (PLF-154)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-082/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/data/patterns.json",
+    "src/nlp2cmd/data/templates.json",
+    "tests/unit/test_packaged_patterns.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "bcfa6efcbe99077048de17b48304dd5b9f1bf0aa",
+    "targetBranch": "main",
+    "outcome": "An installed nlp2cmd recognizes the same commands as the repository (PLF-154).",
+    "nonGoals": [
+      "data/ is not changed or removed, because no workstream owns it.",
+      "phrase_database.json is not changed; only model training reads it."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add the entries that only data/patterns.json has to the packaged copy, and test that none is missing.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/data/patterns.json",
+            "src/nlp2cmd/data/templates.json",
+            "tests/unit/test_packaged_patterns.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_packaged_patterns.py"
+        ],
+        "evidence": "project/ticket-082/README.md"
+      }
+    ]
+  }
+}

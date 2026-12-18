@@ -64,7 +64,7 @@
     "process_list": "ps aux | grep {process_name}",
     "process_top": "ps aux --sort=-%{metric} | head -n {limit}",
     "disk": "df -h",
-    "disk_usage": "df -h",
+    "disk_usage": "df -h {path}",
     "dir_size": "du -sh {path}",
     "copy": "cp {flags} {source} {destination}",
     "move": "mv {source} {destination}",
