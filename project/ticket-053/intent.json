@@ -1,0 +1,74 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-053",
+  "summary": "Split BrowserAdapter.generate into intent and action builders (PLF-129)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-053/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/adapters/browser.py",
+    "tests/unit/test_browser_adapter_generate.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "152647ad173cd48407cb09e3ff5bc5d668309fec",
+    "targetBranch": "main",
+    "outcome": "BrowserAdapter.generate detects intents once and builds the plan through focused helpers; its radon CC drops from 40 to 8 and the generated plans are unchanged (PLF-129).",
+    "nonGoals": [
+      "No change to keyword detection, generated actions, plan ids, params or explanations.",
+      "No fix for the detection defects found during the work; they have their own Planfile tickets."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Private _BrowserIntents holds the detected intents and private _PlanDraft accumulates actions, params, id and explanation; one BrowserAdapter helper per action group.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/adapters/browser.py",
+            "tests/unit/test_browser_adapter_generate.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_browser_adapter_generate.py"
+        ],
+        "evidence": "project/ticket-053/README.md"
+      }
+    ]
+  }
+}
