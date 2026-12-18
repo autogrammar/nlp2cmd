@@ -1,0 +1,74 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-073",
+  "summary": "Split the run mode of the CLI (PLF-135)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-073/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/cli/commands/run.py",
+    "tests/unit/test_cli_run_mode.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "531345f21dd9c0fade231515f11a8c597473c7f2",
+    "targetBranch": "main",
+    "outcome": "The CLI run mode is split into small functions with the same behaviour (PLF-135).",
+    "nonGoals": [
+      "No change to prompts, status messages or options.",
+      "_suggest_next_steps (complexity 16) is not changed."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep the options of one run in a small dataclass and give each stage its own function in the same module.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/cli/commands/run.py",
+            "tests/unit/test_cli_run_mode.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_cli_run_mode.py"
+        ],
+        "evidence": "project/ticket-073/README.md"
+      }
+    ]
+  }
+}
