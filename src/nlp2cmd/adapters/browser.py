@@ -20,19 +20,21 @@ _DEBUG = os.environ.get("NLP2CMD_DEBUG", "").lower() in ("1", "true", "yes")
 # naming a source ("save the table from 'example.com'").
 _SAVE_VERB = (
     r"\b(?:zapisz|zapisać|zapisac|wyeksportuj|eksportuj|save|write|export)\b"
-    r"(?:(?!\b(?:from|on|z|ze|na)\b)[^,;'\"]){0,40}?"
+    r"(?:(?!\b(?:from|on|z|ze|na)\b)[^,;'\"„“”‘’«»]){0,40}?"
 )
 # The same without the source limit: "save the page from x.com as NAME".
-_SAVE_VERB_ANY = r"\b(?:zapisz|zapisać|zapisac|wyeksportuj|eksportuj|save|write|export)\b[^,;'\"]{0,80}?"
+_SAVE_VERB_ANY = r"\b(?:zapisz|zapisać|zapisac|wyeksportuj|eksportuj|save|write|export)\b[^,;'\"„“”‘’«»]{0,80}?"
 _FILE_NAME = r"[\w.-]+\.\w{1,5}\b(?![/@])"
 _ROOTED_PATH = r"(?:~|\.{1,2})?/(?:[\w.-]+/)*" + _FILE_NAME
 _ANY_PATH = r"(?:(?:~|\.{1,2})?/)?(?:[\w.-]+/)+" + _FILE_NAME
-_QUOTED_FILE = r"['\"]((?!\w+://)[^'\"]*[^'\"/\s]\.\w{1,5})['\"]"
-# Output paths with a directory; checked before the bare file names.
+# Match paths inside the same paired quotes used to mask commands. A quoted
+# argument is a filename only when it follows an output instruction.
+_OUTPUT_PREFIX = re.compile(
+    r"\b(?:pliku?|file)\s+$|" + _SAVE_VERB_ANY + r"\b(?:jako|as)\s+$|" + _SAVE_VERB + "$",
+    re.IGNORECASE,
+)
+_QUOTED_FILE = re.compile(r"((?!\w+://).*[^\s/]\.\w{1,5})")
 _OUTPUT_PATH_PATTERNS = (
-    r"\b(?:pliku?|file)\s+" + _QUOTED_FILE,
-    _SAVE_VERB_ANY + r"\b(?:jako|as)\s+" + _QUOTED_FILE,
-    _SAVE_VERB + _QUOTED_FILE,
     r"\b(?:pliku?|file)\s+(" + _ROOTED_PATH + "|" + _ANY_PATH + ")",
     _SAVE_VERB_ANY + r"\b(?:jako|as)\s+(" + _ROOTED_PATH + "|" + _ANY_PATH + ")",
     _SAVE_VERB_ANY + r"\b(?:do|to|w|in)\s+(" + _ROOTED_PATH + ")",
@@ -43,8 +45,11 @@ _SAVE_AS_PATTERNS = (_SAVE_VERB_ANY + r"\b(?:jako|as)\s+(" + _FILE_NAME + ")",)
 # An instruction that follows the text to type. Verbs that also occur in normal
 # text need their object ("send the form"), or must end the clause.
 _SUBMIT_TARGET = r"(?:\s+(?:formularz|the\s+form|form|it))?\s*(?:[,.;]|$|(?:oraz|and|i|then|potem)\s)"
+_CONNECTOR = r"(?:oraz|and|i|then|potem|następnie|nastepnie)\s+"
+_SEPARATOR = rf"(?:\s*[,;]\s*(?:{_CONNECTOR})?|\s+{_CONNECTOR})"
+_POLITE = r"(?:(?:please|proszę|prosze)\s+)?"
 _NEXT_INSTRUCTION = (
-    r"(?:\s*,\s*(?:(?:oraz|and|i|then|potem|następnie)\s+)?|\s+(?:oraz|and|i|then|potem|następnie)\s+)"
+    rf"{_SEPARATOR}(?:(?:then|potem|następnie|nastepnie)\s+)?{_POLITE}"
     r"(?:"
     r"(?:naciśnij|nacisnij|wciśnij|wcisnij|press|hit)\s+(?:enter|return)\b"
     rf"|(?:wyślij|wyslij|prześlij|przeslij|zatwierdź|zatwierdz|submit|send){_SUBMIT_TARGET}"
@@ -52,13 +57,25 @@ _NEXT_INSTRUCTION = (
     r"|(?:skopiuj|kopiuj|copy)\s+(?:do\s+schowka|to\s+(?:the\s+)?clipboard)\b"
     r")"
 )
-_QUOTED_TYPE_TEXT = r"(['\"])((?:(?!\1).)+)\1(?=\s*[.,]?\s*$|\s+(?:w\s+pole|in\s+(?:the\s+)?field)\b|" + _NEXT_INSTRUCTION + ")"
+_TYPE_SUFFIX = re.compile(
+    r"\s*[.,;!?]?\s*$|\s+(?:w\s+pole|in\s+(?:the\s+)?field)\b|"
+    + _NEXT_INSTRUCTION
+    + rf"|(?:{_SEPARATOR}|\s+(?:but|ale)\s+){_POLITE}"
+    r"(?:do\s+not|don['’]t|never|nie|bez|without|save|zapisz|write|export|fill|wypełnij|wypelnij)\b",
+    re.IGNORECASE,
+)
 
-
-# Keep offsets into the original request. A literal may itself contain a full
-# instruction or another URL, but it is data for the surrounding command.
+# Keep offsets into the original request. Prefer a matching curly closing
+# mark over a straight quote inside the value. Accept the old mixed ending
+# only when there is no matching curly mark.
 _QUOTED_VALUE = re.compile(
-    r'''"(?:\\.|[^"\\])*"|(?<!\w)'(?:\\.|[^'\\])*'|[„“][^”"]*[”"]'''
+    r'"(?:\\.|[^"\\])*"'
+    r"|(?<!\w)'(?:\\.|[^'\\]|(?<=\w)'(?=\w))*'"
+    r"|[„“](?:\\.|[^„“”\\]|[„“](?:\\.|[^”\\])*”)*”"
+    r"|„(?:\\.|[^“\\])*“"
+    r"|‘(?:\\.|[^’\\]|(?<=\w)’(?=\w))*’"
+    r"|«(?:\\.|[^»\\])*»"
+    r'|[„“][^”"]*"'
 )
 _ADDRESS = re.compile(
     r"(?<![\w.-])(?:https?://\S+|"
@@ -75,12 +92,30 @@ class _BrowserRequest:
     filename: str | None
 
 
+def _mask_literals(text: str, fill: str) -> str:
+    return _QUOTED_VALUE.sub(lambda match: fill * len(match[0]), text)
+
+
+def _quoted_type_text(text: str, start: int = 0) -> str | None:
+    literal = _QUOTED_VALUE.match(text, start)
+    if not literal:
+        return None
+    # In a query like '"foo" OR "bar, submit"', the quotes are part of
+    # the expression. Only a separate instruction can end the expression.
+    rest = _mask_literals(text[literal.end():], "_")
+    suffix = _TYPE_SUFFIX.search(rest)
+    if suffix and suffix.start() == 0:
+        return literal[0][1:-1]
+    end = literal.end() + suffix.start() if suffix else len(text)
+    return text[start:end].rstrip()
+
+
 def _clean_type_text(raw: str) -> Optional[str]:
     """Text to type without enclosing quotes and the instructions after it."""
     text = raw.strip()
-    quoted = re.match(_QUOTED_TYPE_TEXT, text, flags=re.IGNORECASE)
-    if quoted:
-        return quoted.group(2)
+    quoted = _quoted_type_text(text)
+    if quoted is not None:
+        return quoted
     text = re.split(_NEXT_INSTRUCTION, text, maxsplit=1, flags=re.IGNORECASE)[0]
     return text.rstrip(",").strip() or None
 
@@ -231,7 +266,7 @@ class BrowserAdapter(BaseDSLAdapter):
         """Separate the destination and file argument from action keywords."""
         output = cls._find_save_filename(text)
         filename = output.group(1).strip() if output else None
-        instructions = _QUOTED_VALUE.sub(lambda m: " " * len(m[0]), text)
+        instructions = _mask_literals(text, " ")
         if output:
             start, end = output.span(1)
             instructions = instructions[:start] + " " * (end - start) + instructions[end:]
@@ -265,11 +300,9 @@ class BrowserAdapter(BaseDSLAdapter):
         # A quoted value can include "and press enter" or other separators.
         verb = re.match(r"(?:wpisz|type|input|napisz)\b\s*(?:w\s+pole|tekst|text)?\s*:?\s*", text, re.I)
         if verb:
-            literal = _QUOTED_VALUE.match(text, verb.end())
-            if literal:
-                rest = text[literal.end():]
-                if not rest.strip(" .,\t\n") or re.match(_NEXT_INSTRUCTION, rest, re.I):
-                    return literal[0][1:-1]
+            quoted = _quoted_type_text(text, verb.end())
+            if quoted is not None:
+                return quoted
 
         patterns = self.form_data_loader.get_type_text_patterns()
         # The patterns expect a space after the verb; accept "type: hello" too.
@@ -350,7 +383,7 @@ class BrowserAdapter(BaseDSLAdapter):
         """Extract topic/subject from article request (e.g., 'artykuł o polityce' -> 'polityce')."""
         # A quoted subject may contain command words or conjunctions. Match
         # on the masked text and take its value from the original offsets.
-        masked = _QUOTED_VALUE.sub(lambda m: "_" * len(m[0]), text)
+        masked = _mask_literals(text, "_")
         for pattern in cls.get_form_data_loader().get_article_topic_patterns():
             match = re.search(pattern, masked, flags=re.IGNORECASE)
             if match:
@@ -398,11 +431,23 @@ class BrowserAdapter(BaseDSLAdapter):
         """
         schema_patterns = cls.get_form_data_loader().get_save_filename_patterns()
         literals = [m.span() for m in _QUOTED_VALUE.finditer(text)]
+        data = literals + [m.span() for m in _ADDRESS.finditer(text)]
+
+        def is_instruction(match: re.Match[str]) -> bool:
+            pos = match.start()
+            if pos and text[pos - 1] in "/?&=#":
+                return False
+            return not any(start <= pos < end for start, end in data)
+
+        for start, end in literals:
+            name = _QUOTED_FILE.fullmatch(text, start + 1, end - 1)
+            if name:
+                prefix = _OUTPUT_PREFIX.search(text, 0, start)
+                if prefix and is_instruction(prefix):
+                    return name
         for pattern in (*_OUTPUT_PATH_PATTERNS, *schema_patterns, *_SAVE_AS_PATTERNS):
             for m in re.finditer(pattern, text, flags=re.IGNORECASE):
-                if any(start <= m.start() < end for start, end in literals):
-                    continue
-                if m.start() and text[m.start() - 1] in "/?&=#":
+                if not is_instruction(m):
                     continue
                 _debug(f"_find_save_filename: found '{m.group(1)}'")
                 return m
@@ -526,10 +571,7 @@ class BrowserAdapter(BaseDSLAdapter):
         # Require a positive command at a clause boundary.
         words = " ".join(text.lower().split())
         words = re.sub(r"\b(?:not|don['’]t|never|without|nie|bez)\b[^,;.!?]*", " ", words)
-        prefix = (
-            r"(?:^|[,;]\s*|\b(?:and|then|i|oraz|potem|następnie|nastepnie)\s+)"
-            r"(?:(?:please|proszę|prosze)\s+)?"
-        )
+        prefix = rf"(?:^|[,;]\s*|\b{_CONNECTOR}){_POLITE}"
         commands = set()
         for group in groups:
             keywords = loader.get_nlp_keywords(group)
