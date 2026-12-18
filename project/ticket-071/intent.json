@@ -1,0 +1,79 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-071",
+  "summary": "Restore tab switching and step filtering in the plan engine",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-071/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/pipeline_runner_plans.py",
+    "src/nlp2cmd/plan_execution/plan_executor.py",
+    "src/nlp2cmd/plan_execution/replacement_steps.py",
+    "src/nlp2cmd/plan_execution/step_orchestrator.py",
+    "tests/unit/test_plan_engine_regressions.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "0851b2ea252975467cf6e87bef0d8256e958bd57",
+    "targetBranch": "main",
+    "outcome": "Action plans work in the tab they open and skip invalid fallback steps (PLF-156).",
+    "nonGoals": [
+      "The old engine in pipeline_runner_plans.py is not removed here (PLF-133)."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Restore the four behaviours in the modular engine, which the CLI uses, and share the step filter with the old one.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/plan_execution/step_orchestrator.py",
+            "src/nlp2cmd/plan_execution/plan_executor.py",
+            "src/nlp2cmd/plan_execution/replacement_steps.py",
+            "src/nlp2cmd/pipeline_runner_plans.py",
+            "tests/unit/test_plan_engine_regressions.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_plan_engine_regressions.py"
+        ],
+        "evidence": "project/ticket-071/README.md"
+      }
+    ]
+  }
+}

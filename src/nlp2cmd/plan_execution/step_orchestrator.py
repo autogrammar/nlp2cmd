@@ -8,13 +8,15 @@ from typing import Any, Optional
 
 from nlp2cmd.pipeline_runner_utils import _debug
 
+from .replacement_steps import sanitize_replacement_steps
+
 
 @dataclass
 class StepResult:
     """Result of executing a single step."""
     step_index: int
     action: str
-    status: str  # ok, ok_retry, ok_fallback, fallback_injected, error, failed, failed_validation
+    status: str  # ok, warning_pre, ok_retry, ok_fallback, fallback_injected, error, failed, failed_validation
     elapsed_ms: int
     stored: str | None = None
     error: str | None = None
@@ -54,6 +56,8 @@ class StepOrchestrator:
         self._fallback_injection_count = 0
         self.results_log: list[StepResult] = []
         self.variables: dict[str, str] = {}
+        # Set by new_tab; the caller passes this page to the following steps.
+        self.opened_page: Any = None
     
     def execute_step(
         self,
@@ -157,6 +161,7 @@ class StepOrchestrator:
     ) -> tuple[bool, bool]:
         """Handle new_tab action."""
         page = context.new_page()
+        self.opened_page = page
         try:
             page.bring_to_front()
         except Exception:
@@ -265,7 +270,7 @@ class StepOrchestrator:
         console: Any,
     ) -> tuple[str, str, bool]:
         """Run post-validation and handle fallback if needed."""
-        step_status = "ok"
+        step_status = "ok" if pre_ok else "warning_pre"
         step_error = pre_message if not pre_ok else ""
         fb_applied = False
         
@@ -395,9 +400,8 @@ class StepOrchestrator:
         try:
             from nlp2cmd.automation.action_planner import ActionStep
             
-            # Sanitize and create new steps
             new_steps = []
-            for rs in replacement_steps:
+            for rs in sanitize_replacement_steps(replacement_steps):
                 new_steps.append(ActionStep(
                     action=rs["action"],
                     params=rs.get("params", {}),
@@ -405,6 +409,9 @@ class StepOrchestrator:
                     store_as=rs.get("store_as"),
                 ))
             
+            if not new_steps:
+                return False
+
             step_queue[step_idx+1:step_idx+1] = new_steps
             self._fallback_injection_count += 1
             console.print(
