@@ -17,36 +17,31 @@ Każdy moduł demonstruje real-world problemy i ich rozwiązania
 przy użyciu hybrydowego podejścia NLP2CMD.
 """
 
-__version__ = "1.1.28"
+from importlib import import_module
+
+from nlp2cmd import __version__ as __version__
+
 __author__ = "NLP2CMD Team"
 
-# Importy dla łatwego dostępu
-from . import (
-    shell_validation,
-    dsl_commands_demo,
-    devops_automation,
-    data_science_ml,
-    bioinformatics,
-    logistics_supply_chain,
-    finance_trading,
-    healthcare,
-    education,
-    smart_cities,
-    energy_utilities,
-    physics_simulations,
-)
-
+# Read package metadata without importing or running any demo.
 __all__ = [
-    "shell_validation",
-    "dsl_commands_demo",
-    "devops_automation",
-    "data_science_ml", 
     "bioinformatics",
-    "logistics_supply_chain",
-    "finance_trading",
-    "healthcare",
+    "data_science",
+    "debugging",
+    "devops",
+    "drug_discovery",
     "education",
+    "energy",
+    "finance",
+    "healthcare",
+    "logistics",
+    "physics",
+    "polish_llm_integration",
     "smart_cities",
-    "energy_utilities",
-    "physics_simulations",
 ]
+
+
+def __getattr__(name: str):
+    if name not in __all__:
+        raise AttributeError(name)
+    return import_module(f".{name}", __name__)
