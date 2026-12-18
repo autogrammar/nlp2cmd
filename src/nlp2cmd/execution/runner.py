@@ -11,11 +11,14 @@ Provides:
 
 from __future__ import annotations
 
+import queue
 import subprocess
 import sys
+import threading
 import time
 import re
 from dataclasses import dataclass, field
+from collections.abc import Iterator
 from typing import Any, Optional, Callable
 from pathlib import Path
 
@@ -85,6 +88,48 @@ class RecoveryContext:
     environment_info: dict[str, Any] = field(default_factory=dict)
 
 
+def _write(target: Any, text: str) -> None:
+    target.write(text)
+    target.flush()
+
+
+def _read_lines(process: subprocess.Popen, timeout: Optional[float]) -> Iterator[tuple[str, str]]:
+    """Yield ("stdout" or "stderr", line) until the process ends.
+
+    Each stream has its own thread, so a full pipe of one stream cannot block
+    the other one.
+    """
+    deadline = None if timeout is None else time.monotonic() + timeout
+    lines: queue.Queue[tuple[str, Optional[str]]] = queue.Queue(maxsize=1000)
+
+    def remaining() -> Optional[float]:
+        if deadline is None:
+            return None
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise subprocess.TimeoutExpired(process.args, timeout)
+        return left
+
+    def read(name: str) -> None:
+        for line in getattr(process, name):
+            lines.put((name, line))
+        lines.put((name, None))
+
+    for name in ("stdout", "stderr"):
+        threading.Thread(target=read, args=(name,), daemon=True).start()
+    open_streams = 2
+    while open_streams:
+        try:
+            name, line = lines.get(timeout=remaining())
+        except queue.Empty:
+            raise subprocess.TimeoutExpired(process.args, timeout) from None
+        if line is None:
+            open_streams -= 1
+        else:
+            yield name, line
+    process.wait(timeout=remaining())
+
+
 class ExecutionRunner:
     """
     Execute commands with logging, error handling, and LLM-assisted recovery.
@@ -127,6 +172,7 @@ class ExecutionRunner:
         self.plain_output = plain_output
         self.llm_client = llm_client
         self.execution_history: list[ExecutionResult] = []
+        self._edited_command: Optional[str] = None
         
         # Initialize global command history
         self._cmd_history = None
@@ -166,245 +212,133 @@ class ExecutionRunner:
             ExecutionResult with output and status
         """
         start_time = time.time()
-
         if not self.plain_output:
-            self.print_markdown_block(f"$ {command}", language="bash", console=self.console)
-        
+            self._print_block(f"$ {command}", "bash")
+
+        run = self._run_streaming if stream_output else self._run_collecting
         try:
-            if stream_output:
-                process = subprocess.Popen(
-                    command,
-                    shell=True,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                    cwd=cwd,
-                    env=env,
-                )
-                
-                stdout_lines = []
-                stderr_lines = []
-                
-                import select
-
-                if self.plain_output:
-                    if hasattr(select, 'poll'):
-                        poller = select.poll()
-                        poller.register(process.stdout, select.POLLIN)
-                        poller.register(process.stderr, select.POLLIN)
-
-                        while process.poll() is None:
-                            events = poller.poll(100)
-                            for fd, _event in events:
-                                if fd == process.stdout.fileno():
-                                    line = process.stdout.readline()
-                                    if line:
-                                        stdout_lines.append(line)
-                                        sys.stdout.write(line)
-                                        sys.stdout.flush()
-                                elif fd == process.stderr.fileno():
-                                    line = process.stderr.readline()
-                                    if line:
-                                        stderr_lines.append(line)
-                                        sys.stderr.write(line)
-                                        sys.stderr.flush()
-
-                        while True:
-                            line = process.stdout.readline()
-                            if not line:
-                                break
-                            stdout_lines.append(line)
-                            sys.stdout.write(line)
-                            sys.stdout.flush()
-
-                        while True:
-                            line = process.stderr.readline()
-                            if not line:
-                                break
-                            stderr_lines.append(line)
-                            sys.stderr.write(line)
-                            sys.stderr.flush()
-                    else:
-                        stdout, stderr = process.communicate(timeout=timeout)
-                        stdout_lines = stdout.splitlines(keepends=True)
-                        stderr_lines = stderr.splitlines(keepends=True)
-                        if stdout:
-                            sys.stdout.write(stdout)
-                            sys.stdout.flush()
-                        if stderr:
-                            sys.stderr.write(stderr)
-                            sys.stderr.flush()
-
-                    remaining_stdout, remaining_stderr = process.communicate()
-                    if remaining_stdout:
-                        stdout_lines.append(remaining_stdout)
-                        sys.stdout.write(remaining_stdout)
-                        sys.stdout.flush()
-                    if remaining_stderr:
-                        stderr_lines.append(remaining_stderr)
-                        sys.stderr.write(remaining_stderr)
-                        sys.stderr.flush()
-                else:
-                    with self.MarkdownBlockStream(console=self.console, language="bash") as stream:
-                        if hasattr(select, 'poll'):
-                            poller = select.poll()
-                            poller.register(process.stdout, select.POLLIN)
-                            poller.register(process.stderr, select.POLLIN)
-                            
-                            while process.poll() is None:
-                                events = poller.poll(100)
-                                for fd, event in events:
-                                    if fd == process.stdout.fileno():
-                                        line = process.stdout.readline()
-                                        if line:
-                                            stdout_lines.append(line)
-                                            stream.print(line.rstrip())
-                                    elif fd == process.stderr.fileno():
-                                        line = process.stderr.readline()
-                                        if line:
-                                            stderr_lines.append(line)
-                                            stream.print(f"[stderr] {line.rstrip()}")
-                            
-                            # Read any remaining output after process exits
-                            while True:
-                                line = process.stdout.readline()
-                                if not line:
-                                    break
-                                stdout_lines.append(line)
-                                stream.print(line.rstrip())
-                            
-                            while True:
-                                line = process.stderr.readline()
-                                if not line:
-                                    break
-                                stderr_lines.append(line)
-                                stream.print(f"[stderr] {line.rstrip()}")
-                        else:
-                            stdout, stderr = process.communicate(timeout=timeout)
-                            stdout_lines = stdout.splitlines(keepends=True)
-                            stderr_lines = stderr.splitlines(keepends=True)
-                            for line in stdout_lines:
-                                stream.print(line.rstrip())
-                            for line in stderr_lines:
-                                stream.print(f"[stderr] {line.rstrip()}")
-                        
-                        remaining_stdout, remaining_stderr = process.communicate()
-                        if remaining_stdout:
-                            stdout_lines.append(remaining_stdout)
-                            for line in remaining_stdout.splitlines():
-                                stream.print(line)
-                        if remaining_stderr:
-                            stderr_lines.append(remaining_stderr)
-                            for line in remaining_stderr.splitlines():
-                                stream.print(f"[stderr] {line}")
-                
-                exit_code = process.returncode
-                stdout = ''.join(stdout_lines)
-                stderr = ''.join(stderr_lines)
-            else:
-                result = subprocess.run(
-                    command,
-                    shell=True,
-                    capture_output=True,
-                    text=True,
-                    cwd=cwd,
-                    env=env,
-                    timeout=timeout,
-                )
-                exit_code = result.returncode
-                stdout = result.stdout
-                stderr = result.stderr
-
-                if stdout:
-                    if self.plain_output:
-                        sys.stdout.write(stdout)
-                        sys.stdout.flush()
-                    else:
-                        self.print_markdown_block(stdout, language="bash", console=self.console)
-                if stderr:
-                    if self.plain_output:
-                        sys.stderr.write(stderr)
-                        sys.stderr.flush()
-                    else:
-                        self.print_markdown_block(f"[stderr]\n{stderr}", language="bash", console=self.console)
-            
-            duration_ms = (time.time() - start_time) * 1000
-            success = exit_code == 0
-            
-            result = ExecutionResult(
-                success=success,
-                command=command,
-                exit_code=exit_code,
-                stdout=stdout,
-                stderr=stderr,
-                duration_ms=duration_ms,
-                error_context=stderr if not success else None,
-            )
-            
-            self.execution_history.append(result)
-            
-            # Record in global command history
-            if self._cmd_history:
-                try:
-                    self._cmd_history.record(
-                        query=command,  # For shell commands, the command is the query
-                        dsl="shell",
-                        command=command,
-                        success=success,
-                        exit_code=exit_code,
-                        duration_ms=duration_ms,
-                        error=stderr if not success else None,
-                    )
-                except Exception:
-                    pass
-            
-            if not self.plain_output:
-                if success:
-                    self.print_markdown_block(f"✓ Command completed in {duration_ms:.1f}ms", language="text", console=self.console)
-                else:
-                    self.print_markdown_block(f"✗ Command failed with exit code {exit_code}", language="text", console=self.console)
-            
-            return result
-            
+            exit_code, stdout, stderr = run(command, timeout, cwd=cwd, env=env)
         except subprocess.TimeoutExpired:
-            duration_ms = (time.time() - start_time) * 1000
-            result = ExecutionResult(
-                success=False,
-                command=command,
-                exit_code=-1,
-                stderr="Command timed out",
-                duration_ms=duration_ms,
-                error_context="Timeout",
+            return self._not_completed(
+                command, start_time, "Command timed out", "Timeout", f"Command timed out after {timeout}s"
             )
-            self.execution_history.append(result)
-            if self.plain_output:
-                sys.stderr.write(f"Command timed out after {timeout}s\n")
-                sys.stderr.flush()
-            else:
-                self.print_markdown_block(f"✗ Command timed out after {timeout}s", language="text", console=self.console)
-            return result
-            
         except Exception as e:
-            duration_ms = (time.time() - start_time) * 1000
-            result = ExecutionResult(
-                success=False,
-                command=command,
-                exit_code=-1,
-                stderr=str(e),
-                duration_ms=duration_ms,
-                error_context=str(e),
+            return self._not_completed(command, start_time, str(e), str(e), f"Execution error: {e}")
+
+        success = exit_code == 0
+        result = ExecutionResult(
+            success=success,
+            command=command,
+            exit_code=exit_code,
+            stdout=stdout,
+            stderr=stderr,
+            duration_ms=(time.time() - start_time) * 1000,
+            error_context=None if success else stderr,
+        )
+        self.execution_history.append(result)
+        self._record_in_history(result)
+        if not self.plain_output:
+            self._print_block(
+                f"✓ Command completed in {result.duration_ms:.1f}ms"
+                if success
+                else f"✗ Command failed with exit code {exit_code}",
+                "text",
             )
-            self.execution_history.append(result)
+        return result
+
+    def _print_block(self, text: str, language: str) -> None:
+        self.print_markdown_block(text, language=language, console=self.console)
+
+    def _not_completed(
+        self, command: str, start_time: float, stderr: str, error_context: str, message: str
+    ) -> ExecutionResult:
+        """Report a command that did not start or did not end in time."""
+        result = ExecutionResult(
+            success=False,
+            command=command,
+            exit_code=-1,
+            stderr=stderr,
+            duration_ms=(time.time() - start_time) * 1000,
+            error_context=error_context,
+        )
+        self.execution_history.append(result)
+        if self.plain_output:
+            _write(sys.stderr, f"{message}\n")
+        else:
+            self._print_block(f"✗ {message}", "text")
+        return result
+
+    def _record_in_history(self, result: ExecutionResult) -> None:
+        if not self._cmd_history:
+            return
+        try:
+            self._cmd_history.record(
+                query=result.command,  # For shell commands, the command is the query
+                dsl="shell",
+                command=result.command,
+                success=result.success,
+                exit_code=result.exit_code,
+                duration_ms=result.duration_ms,
+                error=result.error_context,
+            )
+        except Exception:
+            pass
+
+    def _run_collecting(self, command: str, timeout: Optional[float], **options: Any) -> tuple[int, str, str]:
+        """Run the command and show its output when it ends."""
+        done = subprocess.run(
+            command, shell=True, capture_output=True, text=True, errors="replace", timeout=timeout, **options
+        )
+        for text, title, target in ((done.stdout, "", sys.stdout), (done.stderr, "[stderr]\n", sys.stderr)):
+            if text and self.plain_output:
+                _write(target, text)
+            elif text:
+                self._print_block(f"{title}{text}", "bash")
+        return done.returncode, done.stdout, done.stderr
+
+    def _run_streaming(self, command: str, timeout: Optional[float], **options: Any) -> tuple[int, str, str]:
+        """Run the command and show each line when it arrives."""
+        process = subprocess.Popen(
+            command,
+            shell=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            errors="replace",
+            **options,
+        )
+        output: dict[str, list[str]] = {"stdout": [], "stderr": []}
+        try:
             if self.plain_output:
-                sys.stderr.write(f"Execution error: {e}\n")
-                sys.stderr.flush()
+                for name, line in _read_lines(process, timeout):
+                    output[name].append(line)
+                    _write(getattr(sys, name), line)
             else:
-                self.print_markdown_block(f"✗ Execution error: {e}", language="text", console=self.console)
-            return result
-    
+                with self.MarkdownBlockStream(console=self.console, language="bash") as stream:
+                    for name, line in _read_lines(process, timeout):
+                        output[name].append(line)
+                        stream.print(f"{'[stderr] ' if name == 'stderr' else ''}{line.rstrip()}")
+        except Exception:
+            process.kill()
+            process.wait()
+            raise
+        return process.returncode, "".join(output["stdout"]), "".join(output["stderr"])
+
+    def confirm_command(self, command: str) -> Optional[str]:
+        """Ask the user to confirm a command.
+
+        Returns the command to execute, which the user may have edited, or None.
+        """
+        self._edited_command = None
+        if not self.confirm_execution(command):
+            return None
+        return self._edited_command or command
+
     def confirm_execution(self, command: str) -> bool:
         """
         Ask user to confirm command execution.
+
+        The user can edit the command: use confirm_command to get the result.
         
         Args:
             command: Command to be executed
@@ -439,6 +373,7 @@ class ExecutionRunner:
         elif response in ("e", "edit", "edytuj"):
             new_command = self.console.input("[cyan]Enter modified command: [/cyan]").strip()
             if new_command:
+                self._edited_command = new_command
                 return self.confirm_execution(new_command)
             return False
         else:
@@ -640,14 +575,15 @@ If the command syntax was wrong, provide the corrected command.
                 if not self.plain_output:
                     self.console.print(f"\n[yellow]Retry attempt {attempt}/{self.max_retries}[/yellow]")
             
-            if not self.confirm_execution(current_command):
+            confirmed = self.confirm_command(current_command)
+            if confirmed is None:
                 return ExecutionResult(
                     success=False,
                     command=current_command,
                     exit_code=0,
                     error_context="User cancelled",
                 )
-            
+            current_command = confirmed
             result = self.run_command(current_command)
 
             # ── LLM Validator: check output against user intent ──────────────
