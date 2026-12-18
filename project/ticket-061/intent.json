@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-061",
+  "summary": "Write valid JSON to .json output files (PLF-148)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-061/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/dom_actions/save.py",
+    "src/nlp2cmd/pipeline_runner_browser_multi_persist.py",
+    "src/nlp2cmd/utils/output_path.py",
+    "tests/unit/test_browser_json_output.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "c711c7914f07a18538d1f4e257e8aa05caaba89b",
+    "targetBranch": "main",
+    "outcome": "Saving to a .json file writes the extracted records as valid JSON (PLF-148).",
+    "nonGoals": [
+      "No change to .txt and .csv output."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Both writers share write_entries, which chooses JSON or text lines from the file extension.",
+      "components": [
+        {
+          "name": "writers",
+          "paths": [
+            "src/nlp2cmd/dom_actions/save.py",
+            "src/nlp2cmd/pipeline_runner_browser_multi_persist.py",
+            "src/nlp2cmd/utils/output_path.py",
+            "tests/unit/test_browser_json_output.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_browser_json_output.py"
+        ],
+        "evidence": "project/ticket-061/README.md"
+      }
+    ]
+  }
+}

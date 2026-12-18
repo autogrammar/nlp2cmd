@@ -14,7 +14,7 @@ from nlp2cmd.pipeline_runner_utils import (
     ask_for_screenshot,
     take_screenshot,
 )
-from nlp2cmd.utils.output_path import prepare_output_path
+from nlp2cmd.utils.output_path import prepare_output_path, write_entries
 from nlp2cmd.utils.yaml_compat import yaml
 
 ActionOutcome = RunnerResult | Literal["continue"] | None
@@ -40,7 +40,6 @@ class BrowserMultiPersistMixin:
                     state.console_wrapper.print("⚠️  No data to save (extraction produced no results)", language="text")
                     return "continue"
 
-                filepath = prepare_output_path(filename)
                 seen: set[str] = set()
                 lines: list[str] = []
 
@@ -125,9 +124,9 @@ class BrowserMultiPersistMixin:
                         seen.add(key)
                         lines.append(candidate)
 
-                filepath.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                filepath, entries = write_entries(filename, lines, state.extracted_data)
 
-                state.console_wrapper.print(f"💾 Saved {len(lines)} entries to {filepath.resolve()}", language="text")
+                state.console_wrapper.print(f"💾 Saved {entries} entries to {filepath.resolve()}", language="text")
 
                 if also_print:
                     try:
@@ -221,13 +220,13 @@ class BrowserMultiPersistMixin:
                         {
                             "status": "saved_to_file",
                             "filename": str(filepath.resolve()),
-                            "entries": len(lines),
+                            "entries": entries,
                         },
                         sort_keys=False, allow_unicode=True,
                     ).rstrip(),
                     language="yaml",
                 )
-                _debug(f"save_to_file: wrote {len(lines)} lines to {filepath.resolve()}")
+                _debug(f"save_to_file: wrote {entries} entries to {filepath.resolve()}")
 
             except Exception as e:
                 return RunnerResult(success=False, kind="dom", error=f"Action {action_index}: Save to file failed: {e}")
