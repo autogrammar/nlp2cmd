@@ -12,9 +12,12 @@ Planfile PLF-153, part 2, after #142. The module read its patterns from a fixed
 path on one computer. In an installed package it therefore found no match for any
 of four test requests. Nothing in the package uses it now.
 
-Two test files are removed with it. `test_enhanced_context.py` covered one
-internal method. `test_typo_tolerance.py` only printed results and had no
-assertion.
+Two test files depended on it and are rewritten instead of deleted, because the
+validator rejects a pull request that deletes test files.
+`test_enhanced_context.py` is now a removal guard for the module and its
+pipeline switch. `test_typo_tolerance.py` only printed results and had no
+assertion; it now asserts the typo corrections that remain in
+`nlp2cmd.nlp.normalizer` and in the rule-based pipeline.
 
 ## Acceptance criteria
 
@@ -44,4 +47,5 @@ Diagnostics: RADAR-ACCEPTANCE-MISSING, RADAR-BUDGET-EXCEEDED.
 ## Verification
 
 - The full suite passes (3356 tests).
-- `git grep enhanced_context` finds no import in `src` or `tests`.
+- `git grep enhanced_context` finds no import in `src`; the only reference in
+  `tests` is the removal guard in `tests/unit/test_enhanced_context.py`.
