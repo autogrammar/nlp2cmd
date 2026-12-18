@@ -162,17 +162,6 @@ class PipelineMetrics:
         return report
 
 
-# Enhanced context detector is imported lazily (it can pull heavy deps like torch).
-ENHANCED_CONTEXT_AVAILABLE: bool | None = None
-
-_DEFAULT_USE_ENHANCED_CONTEXT = str(os.environ.get("NLP2CMD_USE_ENHANCED_CONTEXT") or "").strip().lower() in {
-    "1",
-    "true",
-    "yes",
-    "y",
-    "on",
-}
-
 _SEMANTIC_ENTITY_MODES = {"semantic", "shadow", "ab"}
 
 
