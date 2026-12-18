@@ -22,10 +22,22 @@ _SAVE_VERB = (
     r"\b(?:zapisz|zapisać|zapisac|wyeksportuj|eksportuj|save|write|export)\b"
     r"(?:(?!\b(?:from|on|z|ze|na)\b)[^,;'\"]){0,40}?"
 )
-_SAVE_AS_PATTERNS = (
-    _SAVE_VERB + r"['\"]([\w.-]+\.\w{1,5})['\"]",
-    _SAVE_VERB + r"\b(?:jako|as)\s+([\w.-]+\.\w{1,5})\b",
+# The same without the source limit: "save the page from x.com as NAME".
+_SAVE_VERB_ANY = r"\b(?:zapisz|zapisać|zapisac|wyeksportuj|eksportuj|save|write|export)\b[^,;'\"]{0,80}?"
+_FILE_NAME = r"[\w.-]+\.\w{1,5}\b(?![/@])"
+_ROOTED_PATH = r"(?:~|\.{1,2})?/(?:[\w.-]+/)*" + _FILE_NAME
+_ANY_PATH = r"(?:(?:~|\.{1,2})?/)?(?:[\w.-]+/)+" + _FILE_NAME
+_QUOTED_FILE = r"['\"]((?!\w+://)[^'\"]*[^'\"/\s]\.\w{1,5})['\"]"
+# Output paths with a directory; checked before the bare file names.
+_OUTPUT_PATH_PATTERNS = (
+    r"\b(?:pliku?|file)\s+" + _QUOTED_FILE,
+    _SAVE_VERB_ANY + r"\b(?:jako|as)\s+" + _QUOTED_FILE,
+    _SAVE_VERB + _QUOTED_FILE,
+    r"\b(?:pliku?|file)\s+(" + _ROOTED_PATH + "|" + _ANY_PATH + ")",
+    _SAVE_VERB_ANY + r"\b(?:jako|as)\s+(" + _ROOTED_PATH + "|" + _ANY_PATH + ")",
+    _SAVE_VERB_ANY + r"\b(?:do|to|w|in)\s+(" + _ROOTED_PATH + ")",
 )
+_SAVE_AS_PATTERNS = (_SAVE_VERB_ANY + r"\b(?:jako|as)\s+(" + _FILE_NAME + ")",)
 
 
 # An instruction that follows the text to type. Verbs that also occur in normal
@@ -207,7 +219,7 @@ class BrowserAdapter(BaseDSLAdapter):
 
         # Domain-like tokens (google.com, example.org/path), but not the name
         # of the output file ("zapisz do pliku firmy.txt").
-        output_file = cls._extract_save_filename(t)
+        output_file = cls._find_save_filename(t)
         for m in re.finditer(
             r"\b([a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+)(/\S*)?\b",
             t,
@@ -215,7 +227,7 @@ class BrowserAdapter(BaseDSLAdapter):
         ):
             host = m.group(1)
             path = m.group(2) or ""
-            if output_file and f"{host}{path}" == output_file:
+            if output_file and output_file.start(1) <= m.start(1) < output_file.end(1):
                 continue
             return f"https://{host}{path}"
 
@@ -359,21 +371,22 @@ class BrowserAdapter(BaseDSLAdapter):
 
     @classmethod
     def _extract_save_filename(cls, text: str) -> Optional[str]:
-        """Extract output filename from NL (e.g. 'zapisz do pliku firmy.txt' -> 'firmy.txt')."""
-        patterns = cls.get_form_data_loader().get_save_filename_patterns()
-        for pattern in patterns:
+        """Extract the output file from NL ('zapisz do pliku ~/firmy.txt' -> '~/firmy.txt')."""
+        m = cls._find_save_filename(text)
+        return m.group(1).strip() or None if m else None
+
+    @classmethod
+    def _find_save_filename(cls, text: str) -> Optional[re.Match[str]]:
+        """Match whose first group is the output file named in the text.
+
+        A quoted or dotted name alone is not enough: it can be text to type.
+        """
+        schema_patterns = cls.get_form_data_loader().get_save_filename_patterns()
+        for pattern in (*_OUTPUT_PATH_PATTERNS, *schema_patterns, *_SAVE_AS_PATTERNS):
             m = re.search(pattern, text, flags=re.IGNORECASE)
             if m:
-                fname = m.group(1).strip()
-                _debug(f"_extract_save_filename: extracted '{fname}' via pattern")
-                return fname if fname else None
-        # Fallback: "save as NAME" or a quoted name after a save verb. A quoted
-        # name alone is not enough: it can be text to type.
-        for pattern in _SAVE_AS_PATTERNS:
-            m = re.search(pattern, text, flags=re.IGNORECASE)
-            if m:
-                _debug(f"_extract_save_filename: extracted '{m.group(1)}' via save-as fallback")
-                return m.group(1)
+                _debug(f"_find_save_filename: found '{m.group(1)}'")
+                return m
         return None
 
     @staticmethod

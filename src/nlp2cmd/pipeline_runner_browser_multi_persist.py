@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import subprocess
 import time
-from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlparse
 
@@ -15,6 +14,7 @@ from nlp2cmd.pipeline_runner_utils import (
     ask_for_screenshot,
     take_screenshot,
 )
+from nlp2cmd.utils.output_path import prepare_output_path
 from nlp2cmd.utils.yaml_compat import yaml
 
 ActionOutcome = RunnerResult | Literal["continue"] | None
@@ -40,7 +40,7 @@ class BrowserMultiPersistMixin:
                     state.console_wrapper.print("⚠️  No data to save (extraction produced no results)", language="text")
                     return "continue"
 
-                filepath = Path(filename)
+                filepath = prepare_output_path(filename)
                 seen: set[str] = set()
                 lines: list[str] = []
 
@@ -250,7 +250,7 @@ class BrowserMultiPersistMixin:
                 import csv
                 from io import StringIO
 
-                filepath = Path(filename)
+                filepath = prepare_output_path(filename)
 
                 # Determine fieldnames from first item
                 fieldnames = list(state.extracted_data[0].keys()) if state.extracted_data else ["name", "website"]

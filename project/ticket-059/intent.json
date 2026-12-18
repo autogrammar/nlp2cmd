@@ -1,0 +1,84 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-059",
+  "summary": "Save to output paths with a directory (PLF-149)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-059/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/adapters/browser.py",
+    "src/nlp2cmd/dom_actions/save.py",
+    "src/nlp2cmd/pipeline_runner_browser_multi_persist.py",
+    "src/nlp2cmd/utils/output_path.py",
+    "tests/unit/test_browser_output_path.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "b186801888fb6fa55be4effb0c7cf218620db966",
+    "targetBranch": "main",
+    "outcome": "Browser prompts accept output paths with a directory, save exactly there and create missing directories (PLF-149).",
+    "nonGoals": [
+      "No change to the format of the written files (PLF-148)."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "The adapter finds the output file as a match with its position, so the URL search can skip the whole path; both writers prepare the path through one helper in utils.",
+      "components": [
+        {
+          "name": "adapter",
+          "paths": [
+            "src/nlp2cmd/adapters/browser.py",
+            "tests/unit/test_browser_output_path.py"
+          ]
+        },
+        {
+          "name": "writers",
+          "paths": [
+            "src/nlp2cmd/dom_actions/save.py",
+            "src/nlp2cmd/pipeline_runner_browser_multi_persist.py",
+            "src/nlp2cmd/utils/output_path.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_browser_output_path.py"
+        ],
+        "evidence": "project/ticket-059/README.md"
+      }
+    ]
+  }
+}

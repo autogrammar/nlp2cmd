@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 import subprocess
-from pathlib import Path
 from typing import TYPE_CHECKING
+
+from nlp2cmd.utils.output_path import prepare_output_path
 
 from .base import DomAction, ActionContext, ActionResult
 from .registry import register_action
@@ -29,13 +30,13 @@ class SaveToFileAction(DomAction):
                 ctx.console.print("⚠️  No data to save", language="text")
                 return ActionResult(success=True)  # Not an error, just no data
             
-            filepath = Path(filename)
             lines = self._extract_lines(ctx.extracted_data)
             
             if not lines:
                 ctx.console.print("⚠️  No valid data to save", language="text")
                 return ActionResult(success=True)
             
+            filepath = prepare_output_path(filename)
             filepath.write_text("\n".join(lines) + "\n", encoding="utf-8")
             
             ctx.console.print(f"💾 Saved {len(lines)} entries to {filepath.resolve()}", language="text")
@@ -199,7 +200,7 @@ class SaveToCsvAction(DomAction):
                 ctx.console.print("⚠️  No data to save", language="text")
                 return ActionResult(success=True)
             
-            filepath = Path(filename)
+            filepath = prepare_output_path(filename)
             
             # Determine fieldnames from first item
             fieldnames = list(ctx.extracted_data[0].keys()) if ctx.extracted_data else ["name", "website"]
