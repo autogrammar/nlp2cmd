@@ -48,12 +48,18 @@ def check_install(wheel: Path, expected: str) -> None:
         if str(path).startswith(roots) and not str(path).endswith(".pyc")
     }
     required = {"nlp2cmd/data/form_schema.json", "app2schema/cli.py"}
-    require(required <= payload, "Missing packaged form data or app2schema CLI")
+    schema = Path(__file__).resolve().parents[1] / "data" / "form_schema.json"
     with zipfile.ZipFile(wheel) as archive:
         names = [
             name for name in archive.namelist() if name.startswith(roots) and not name.endswith("/")
         ]
+        require(required <= payload, "Missing installed form data or app2schema CLI")
+        require(required <= set(names), "Missing packaged form data or app2schema CLI")
         require(len(names) == len(payload) and set(names) == payload, "Wheel file list differs")
+        require(
+            archive.read("nlp2cmd/data/form_schema.json") == schema.read_bytes(),
+            "Packaged form schema differs from the canonical file",
+        )
         metadata = f"nlp2cmd-{expected}.dist-info"
         for name in [*names, f"{metadata}/METADATA", f"{metadata}/entry_points.txt"]:
             path = Path(installed.locate_file(name)).resolve()
@@ -83,6 +89,34 @@ def check_browser() -> None:
     params = browser.last_action_ir.params
     require(params["url"] == "https://example.com", "Output filename replaced the URL")
     require(params["save_filename"] == "~/results/new file.json", "Lost the requested path")
+
+
+def check_browser_arguments() -> None:
+    """Inspect plans only. A missing extraction or an extra submit must fail the smoke test."""
+    from nlp2cmd.adapters.browser import BrowserAdapter
+
+    browser = BrowserAdapter()
+
+    def plan(query: str, expected: list[str]) -> list[dict[str, object]]:
+        steps = json.loads(browser.generate({"text": query})).get("actions", [])
+        actual = [step["action"] for step in steps]
+        require(actual == expected, f"Unexpected actions for {query!r}: {actual}")
+        return steps
+
+    steps = plan(
+        'pobierz firmy z example.com/submit i zapisz jako "~/results/new file.json"',
+        ["goto", "extract_companies", "save_to_file"],
+    )
+    require(steps[0]["url"] == "https://example.com/submit", "Lost the source URL")
+    require(steps[-1]["filename"] == "~/results/new file.json", "Lost the output filename")
+
+    value = 'say "xyz", submit, later'
+    for suffix, extra in [("", []), (", do not submit", []), (", submit", ["submit"])]:
+        steps = plan(
+            f"open example.org/submit, type: „{value}”{suffix}",
+            ["goto", "type", *extra],
+        )
+        require(steps[1]["text"] == value, "Typed text differs from the quoted value")
 
 
 def check_legacy_schema() -> None:
@@ -131,6 +165,7 @@ def main() -> None:
     os.environ.update(HOME=str(run), USERPROFILE=str(run), NLP2CMD_CONFIG_DIR=str(run / "config"))
     check_install(wheel, expected)
     check_browser()
+    check_browser_arguments()
     check_output()
     check_legacy_schema()
     with wheel.open("rb") as stream:
