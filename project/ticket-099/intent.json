@@ -1,0 +1,75 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-099",
+  "summary": "Use the shared clipboard function everywhere (PLF-165)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-099/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/automation/step_validator.py",
+    "src/nlp2cmd/dom_actions/save.py",
+    "tests/unit/test_clipboard.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "efc9933972980106f59af902f26a3a5f7decd321",
+    "targetBranch": "main",
+    "outcome": "The DOM action and the step validator copy to the clipboard without waiting for a background program (PLF-165).",
+    "nonGoals": [
+      "Reading the clipboard does not change."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Use nlp2cmd.utils.clipboard.copy_to_clipboard in both places.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/dom_actions/save.py",
+            "src/nlp2cmd/automation/step_validator.py",
+            "tests/unit/test_clipboard.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_clipboard.py"
+        ],
+        "evidence": "project/ticket-099/README.md"
+      }
+    ]
+  }
+}
