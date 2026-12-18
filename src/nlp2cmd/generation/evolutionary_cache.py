@@ -41,7 +41,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
-import requests
+import httpx
 
 try:
     from rapidfuzz import fuzz as _rfuzz
@@ -477,7 +477,7 @@ class EvolutionaryCache:
                 "stop": [] if is_thinking else ["\n\n"],
             },
         }
-        r = requests.post(
+        r = httpx.post(
             f"{self.ollama_base}/api/generate", json=payload, timeout=timeout
         )
         r.raise_for_status()

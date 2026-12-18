@@ -57,11 +57,7 @@ class ShapePlanner:
         return None
 
     def _query_llm_for_shape(self, shape_name: str) -> Optional[List[Dict[str, Any]]]:
-        try:
-            import requests
-        except ImportError:
-            log.warning("requests not available for ShapePlanner LLM call")
-            return None
+        import httpx
 
         prompt = f"""\
 Jesteś ekspertem od rysowania na canvasie (jspaint). Twoim zadaniem jest narysowanie: "{shape_name}".
@@ -82,7 +78,7 @@ Uwagi:
 2. Odpowiedź musi być poprawnym JSONem, będącym tablicą obiektów. Zwróć tylko JSON!
 """
         try:
-            resp = requests.post(
+            resp = httpx.post(
                 f"{self.ollama_url}/api/generate",
                 json={
                     "model": self.model,
