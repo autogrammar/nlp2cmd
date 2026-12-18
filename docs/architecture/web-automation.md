@@ -358,20 +358,6 @@ nlp2cmd web-schema extract https://example.com --headless --force
 
 ## Advanced Features
 
-### Enhanced Context Detection
-
-The system uses semantic similarity to match queries with web actions:
-
-```python
-from nlp2cmd.generation.enhanced_context import get_enhanced_detector
-
-detector = get_enhanced_detector()
-match = detector.get_best_match("znajdź repozytorium nlp2cmd na github")
-
-# Returns browser/web_action with high confidence
-# Uses GitHub schema for enhanced understanding
-```
-
 ### Multi-Language Support
 
 The system supports both Polish and English:
@@ -446,13 +432,6 @@ ls command_schemas/sites/
 
 # Verify schema content
 cat command_schemas/sites/github.com.json | jq '.actions | length'
-
-# Test enhanced context detection
-python -c "
-from nlp2cmd.generation.enhanced_context import get_enhanced_detector
-detector = get_enhanced_detector()
-print('Browser schemas loaded:', 'browser' in detector.schemas)
-"
 ```
 
 #### 4. Intent Disambiguation Issues
@@ -476,51 +455,6 @@ Enable debug mode for detailed detection information:
 ```bash
 # Run with explain flag
 nlp2cmd --query "wyszukaj w google" --explain
-
-# Check detection reasoning
-python -c "
-from nlp2cmd.generation.enhanced_context import get_enhanced_detector
-detector = get_enhanced_detector()
-explanation = detector.explain_detection('wyszukaj w google')
-print(explanation)
-"
-```
-
-## Performance Optimization
-
-### Schema Caching
-
-Schemas are cached in memory for fast access:
-
-```python
-# Schemas loaded once at initialization
-detector = get_enhanced_detector()
-
-# Multiple queries use cached schemas
-for query in queries:
-    match = detector.get_best_match(query)
-```
-
-### Semantic Index Precomputation
-
-Semantic embeddings are precomputed for patterns:
-
-```python
-# Built during initialization
-detector._build_semantic_index()
-
-# Fast similarity lookup during queries
-similarity = detector._calculate_semantic_similarity(query, domain, intent)
-```
-
-### Batch Processing
-
-Process multiple queries efficiently:
-
-```python
-# Batch intent detection
-queries = ["wyszukaj w google", "znajdź na github", "szukaj na amazon"]
-results = [detector.get_best_match(q) for q in queries]
 ```
 
 ## Security Considerations
@@ -667,12 +601,6 @@ class CustomSchemaExtractor:
     def extract_schema(self, url: str) -> dict:
         # Custom extraction logic
         pass
-
-# Enhanced context detector extension
-class CustomContextDetector(EnhancedContextDetector):
-    def _calculate_custom_score(self, query: str) -> float:
-        # Custom scoring logic
-        pass
 ```
 
 ## Best Practices
@@ -705,7 +633,6 @@ The Web Schema system enables NLP2CMD to understand and interact with real websi
 - **Natural Language Web Automation**: Convert speech to browser actions
 - **Multi-Site Support**: Work with GitHub, Google, Amazon, and more
 - **Context-Aware Detection**: Understand site-specific interactions
-- **Enhanced NLP Integration**: Semantic similarity and entity extraction
 - **Extensible Architecture**: Easy to add new websites and features
 
 This represents a significant advancement in making web automation accessible through natural language interfaces.
