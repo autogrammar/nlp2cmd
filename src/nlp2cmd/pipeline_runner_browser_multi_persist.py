@@ -14,6 +14,7 @@ from nlp2cmd.pipeline_runner_utils import (
     ask_for_screenshot,
     take_screenshot,
 )
+from nlp2cmd.utils.company_website import is_company_website
 from nlp2cmd.utils.output_path import prepare_output_path, write_entries
 from nlp2cmd.utils.yaml_compat import yaml
 
@@ -49,22 +50,7 @@ class BrowserMultiPersistMixin:
                         return True
                     if not (low.startswith("http://") or low.startswith("https://")):
                         return True
-                    bad = [
-                        "oferteo.pl",
-                        "apps.apple.com",
-                        "play.google.com",
-                        "itunes.apple.com",
-                        "facebook.com",
-                        "instagram.com",
-                        "linkedin.com",
-                        "twitter.com",
-                        "x.com",
-                        "youtube.com",
-                        "tiktok.com",
-                        "business.safety.google",
-                        "policies.google.com",
-                    ]
-                    return any(b in low for b in bad)
+                    return not is_company_website(low)
 
                 dicts = [it for it in state.extracted_data if isinstance(it, dict)]
                 has_website_field = any("website" in it for it in dicts)

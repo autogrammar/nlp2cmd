@@ -4,6 +4,7 @@ from __future__ import annotations
 import subprocess
 from typing import TYPE_CHECKING
 
+from nlp2cmd.utils.company_website import is_company_website
 from nlp2cmd.utils.output_path import prepare_output_path, write_entries
 
 from .base import DomAction, ActionContext, ActionResult
@@ -124,14 +125,7 @@ class SaveToFileAction(DomAction):
             return True
         if not (low.startswith("http://") or low.startswith("https://")):
             return True
-        
-        bad = [
-            "oferteo.pl", "apps.apple.com", "play.google.com", "itunes.apple.com",
-            "facebook.com", "instagram.com", "linkedin.com", "twitter.com",
-            "x.com", "youtube.com", "tiktok.com",
-            "business.safety.google", "policies.google.com",
-        ]
-        return any(b in low for b in bad)
+        return not is_company_website(low)
     
     def _copy_to_clipboard(self, ctx: ActionContext, lines: list[str]) -> None:
         """Copy lines to clipboard using available tools."""

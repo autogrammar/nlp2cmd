@@ -1,0 +1,81 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-068",
+  "summary": "Compare host names in the company website filter (PLF-155)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-068/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/dom_actions/companies.py",
+    "src/nlp2cmd/dom_actions/save.py",
+    "src/nlp2cmd/pipeline_runner_browser_multi_extract.py",
+    "src/nlp2cmd/pipeline_runner_browser_multi_persist.py",
+    "src/nlp2cmd/utils/company_website.py",
+    "tests/unit/test_company_website_filter.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "2ed70066fa7616b0afb3445cf0b8081adc07b56a",
+    "targetBranch": "main",
+    "outcome": "Company websites such as budmex.com are no longer rejected as social media (PLF-155).",
+    "nonGoals": [
+      "The link selectors inside the browser scripts are not changed."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 6,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep one list of platform domains in a shared helper that compares the host name, and use it in all four places.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/utils/company_website.py",
+            "src/nlp2cmd/pipeline_runner_browser_multi_extract.py",
+            "src/nlp2cmd/pipeline_runner_browser_multi_persist.py",
+            "src/nlp2cmd/dom_actions/save.py",
+            "src/nlp2cmd/dom_actions/companies.py",
+            "tests/unit/test_company_website_filter.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_company_website_filter.py"
+        ],
+        "evidence": "project/ticket-068/README.md"
+      }
+    ]
+  }
+}
