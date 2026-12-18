@@ -4,7 +4,7 @@ from __future__ import annotations
 import subprocess
 from typing import TYPE_CHECKING
 
-from nlp2cmd.utils.output_path import prepare_output_path
+from nlp2cmd.utils.output_path import prepare_output_path, write_entries
 
 from .base import DomAction, ActionContext, ActionResult
 from .registry import register_action
@@ -36,10 +36,9 @@ class SaveToFileAction(DomAction):
                 ctx.console.print("⚠️  No valid data to save", language="text")
                 return ActionResult(success=True)
             
-            filepath = prepare_output_path(filename)
-            filepath.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            filepath, entries = write_entries(filename, lines, ctx.extracted_data)
             
-            ctx.console.print(f"💾 Saved {len(lines)} entries to {filepath.resolve()}", language="text")
+            ctx.console.print(f"💾 Saved {entries} entries to {filepath.resolve()}", language="text")
             
             if also_print:
                 try:
@@ -52,7 +51,7 @@ class SaveToFileAction(DomAction):
             
             return ActionResult(
                 success=True,
-                data={"filename": str(filepath.resolve()), "entries": len(lines)}
+                data={"filename": str(filepath.resolve()), "entries": entries}
             )
             
         except Exception as e:

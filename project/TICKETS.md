@@ -60,4 +60,5 @@
 | **ticket-057** | [`README.md`](./ticket-057/README.md) | - | - | - | - | - |
 | **ticket-058** | [`README.md`](./ticket-058/README.md) | - | - | - | - | - |
 | **ticket-059** | [`README.md`](./ticket-059/README.md) | - | - | - | - | - |
+| **ticket-061** | [`README.md`](./ticket-061/README.md) | - | - | - | - | - |
 <!-- AUTO:TICKET_INDEX:END -->
