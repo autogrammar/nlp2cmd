@@ -16,6 +16,18 @@ from nlp2cmd.web_schema.site_explorer import SiteExplorer
 _DEBUG = os.environ.get("NLP2CMD_DEBUG", "").lower() in ("1", "true", "yes")
 
 
+# A save verb and the words up to the file name, without leaving the clause or
+# naming a source ("save the table from 'example.com'").
+_SAVE_VERB = (
+    r"\b(?:zapisz|zapisać|zapisac|wyeksportuj|eksportuj|save|write|export)\b"
+    r"(?:(?!\b(?:from|on|z|ze|na)\b)[^,;'\"]){0,40}?"
+)
+_SAVE_AS_PATTERNS = (
+    _SAVE_VERB + r"['\"]([\w.-]+\.\w{1,5})['\"]",
+    _SAVE_VERB + r"\b(?:jako|as)\s+([\w.-]+\.\w{1,5})\b",
+)
+
+
 def _debug(msg: str) -> None:
     """Print debug message to stderr when NLP2CMD_DEBUG=1."""
     if _DEBUG:
@@ -329,12 +341,13 @@ class BrowserAdapter(BaseDSLAdapter):
                 fname = m.group(1).strip()
                 _debug(f"_extract_save_filename: extracted '{fname}' via pattern")
                 return fname if fname else None
-        # Fallback: look for quoted filename anywhere
-        m = re.search(r"['\"]([\\w._-]+\\.\\w{1,5})['\"]", text)
-        if m:
-            fname = m.group(1).strip()
-            _debug(f"_extract_save_filename: extracted '{fname}' via quoted fallback")
-            return fname
+        # Fallback: "save as NAME" or a quoted name after a save verb. A quoted
+        # name alone is not enough: it can be text to type.
+        for pattern in _SAVE_AS_PATTERNS:
+            m = re.search(pattern, text, flags=re.IGNORECASE)
+            if m:
+                _debug(f"_extract_save_filename: extracted '{m.group(1)}' via save-as fallback")
+                return m.group(1)
         return None
 
     @staticmethod
