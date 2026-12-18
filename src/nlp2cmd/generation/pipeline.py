@@ -20,7 +20,6 @@ from nlp2cmd.generation.pipeline_components import (
     PipelineResult,
     PipelineMetrics,
     _create_default_extractor,
-    _DEFAULT_USE_ENHANCED_CONTEXT,
 )
 
 
@@ -40,16 +39,11 @@ class RuleBasedPipeline:
     def __init__(
         self,
         *,
-        use_enhanced_context: Optional[bool] = None,
         persist_results: bool = False,
         metrics: Optional[PipelineMetrics] = None,
         confidence_threshold: Optional[float] = None,
         patterns: Optional[dict] = None,
     ):
-        self.use_enhanced_context = (
-            use_enhanced_context if use_enhanced_context is not None 
-            else _DEFAULT_USE_ENHANCED_CONTEXT
-        )
         self.persist_results = persist_results
         self.metrics = metrics or PipelineMetrics()
         self.confidence_threshold = confidence_threshold if confidence_threshold is not None else 0.3
@@ -67,10 +61,6 @@ class RuleBasedPipeline:
         self._action_planner_loaded = False
         self._evolutionary_cache = None
         self._evolutionary_cache_loaded = False
-        
-        # Enhanced context detector (lazy loaded)
-        self._enhanced_detector = None
-        self._enhanced_detector_loaded = False
     
     @property
     def complex_detector(self):
@@ -111,25 +101,6 @@ class RuleBasedPipeline:
         self._evolutionary_cache_loaded = True
         return self._evolutionary_cache
 
-    @property
-    def enhanced_detector(self):
-        """Lazy load enhanced context detector."""
-        if self._enhanced_detector_loaded:
-            return self._enhanced_detector
-        
-        if not self.use_enhanced_context:
-            self._enhanced_detector_loaded = True
-            return None
-        
-        try:
-            from nlp2cmd.generation.enhanced_context import EnhancedContextDetector
-            self._enhanced_detector = EnhancedContextDetector()
-        except ImportError:
-            pass
-        
-        self._enhanced_detector_loaded = True
-        return self._enhanced_detector
-    
     def process(self, text: str) -> PipelineResult:
         """
         Process natural language text through the pipeline.
@@ -269,14 +240,7 @@ class RuleBasedPipeline:
                 result.intent = "delete"  # the detector only looks at the resource name
             result.detection_confidence = detection.confidence
             
-            # Step 2: Enhanced context (if available)
-            if self.enhanced_detector:
-                enhanced_result = self.enhanced_detector.enhance(detection, text)
-                if enhanced_result:
-                    detection = enhanced_result
-                    result.metadata["enhanced_context"] = True
-            
-            # Step 3: Entity extraction
+            # Step 2: Entity extraction
             extraction = self._process_with_detection(text, detection)
             if extraction:
                 result.entities = extraction.entities
@@ -285,7 +249,7 @@ class RuleBasedPipeline:
                 # Fallback: use entities from detection if extraction fails
                 result.entities = detection.entities or {}
             
-            # Step 4: Command generation
+            # Step 3: Command generation
             # For complex domains like browser, use the adapter if possible
             if result.domain == 'browser':
                 try:

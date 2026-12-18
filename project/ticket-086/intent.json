@@ -1,0 +1,75 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-086",
+  "summary": "Remove the enhanced context detector (PLF-153)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-086/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/generation/enhanced_context.py",
+    "src/nlp2cmd/generation/pipeline.py",
+    "src/nlp2cmd/generation/pipeline_types.py",
+    "tests/unit/test_pipeline_options.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "a3a37667a004f7cf707ed09051f61f91aaf73bd0",
+    "targetBranch": "main",
+    "outcome": "NLP2CMD_USE_ENHANCED_CONTEXT no longer breaks every command (PLF-153).",
+    "nonGoals": [
+      "The detector module, its tests and its documentation are removed separately."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "The owner decided on 2026-12-18 to remove the enhanced context instead of finishing it. This ticket removes its use in the pipeline.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/generation/pipeline.py",
+            "tests/unit/test_pipeline_options.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_pipeline_options.py"
+        ],
+        "evidence": "project/ticket-086/README.md"
+      }
+    ]
+  }
+}
