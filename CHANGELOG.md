@@ -1,3 +1,14 @@
+## [1.1.29] - Unreleased
+
+### Fixed
+
+- A request to find a form only searches for it. Filling requires an explicit instruction, including when a project still uses the older Polish keywords ([#107](https://github.com/autogrammar/nlp2cmd/pull/107)).
+- Browser plans keep quoted filenames, distinguish output paths from web addresses and create missing parent directories. Home-relative paths such as `~/reports/results.json` work in both save paths ([#100](https://github.com/autogrammar/nlp2cmd/pull/100), [#103](https://github.com/autogrammar/nlp2cmd/pull/103), [#104](https://github.com/autogrammar/nlp2cmd/pull/104)).
+- Saving to a `.json` file writes a JSON array of records with Unicode text and field names intact ([#106](https://github.com/autogrammar/nlp2cmd/pull/106)).
+- Browser text entry separates the requested text from a following Enter action. Each detected form field appears once ([#101](https://github.com/autogrammar/nlp2cmd/pull/101), [#87](https://github.com/autogrammar/nlp2cmd/pull/87)).
+- Restore missing imports on eleven runtime paths and in the multi-step browser runner. Restore shell patterns hidden by duplicate keys ([#50](https://github.com/autogrammar/nlp2cmd/pull/50), [#64](https://github.com/autogrammar/nlp2cmd/pull/64), [#83](https://github.com/autogrammar/nlp2cmd/pull/83)).
+- Show debugging messages only when debugging is enabled ([#108](https://github.com/autogrammar/nlp2cmd/pull/108)).
+
 ## [1.1.5] - 2026-03-04
 
 ## [0.1.10] - 2026-03-30
