@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-092",
+  "summary": "Remove the duplicate command patterns from data/ (PLF-154)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P3",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-092/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "data/patterns.json",
+    "data/templates.json",
+    "examples/Makefile",
+    "tests/unit/test_packaged_patterns.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "1d712f63e2434c1da84ca3abef95340db56a9bec",
+    "targetBranch": "main",
+    "outcome": "Command patterns and templates exist once, in the package.",
+    "nonGoals": [
+      "Other files in data/, such as form_schema.json and the intent definitions, are not changed."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "The owner decided on 2026-12-18 to remove the second copy of the patterns. The copy in the package stays.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "data/patterns.json",
+            "data/templates.json",
+            "tests/unit/test_packaged_patterns.py",
+            "examples/Makefile"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_packaged_patterns.py"
+        ],
+        "evidence": "project/ticket-092/README.md"
+      }
+    ]
+  }
+}

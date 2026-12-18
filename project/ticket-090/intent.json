@@ -1,0 +1,71 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-090",
+  "summary": "Remove the enhanced context from the documentation (PLF-153)",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-090/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/architecture/web-automation.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "0160b7f3daa1b9ef33d0fdcf47852bb79a31ef4d",
+    "targetBranch": "main",
+    "outcome": "The web automation document no longer describes the removed module (PLF-153).",
+    "nonGoals": [
+      "Generated files such as docs/README.md are not edited by hand."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Remove the sections about the detector, including the performance examples that used it.",
+      "components": [
+        {
+          "name": "documentation",
+          "paths": [
+            "docs/architecture/web-automation.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "git grep -n enhanced_context docs/architecture"
+        ],
+        "evidence": "project/ticket-090/README.md"
+      }
+    ]
+  }
+}
