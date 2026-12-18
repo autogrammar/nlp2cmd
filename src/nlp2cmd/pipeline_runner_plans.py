@@ -24,6 +24,7 @@ from nlp2cmd.step_handlers import StepDispatcher
 
 # Import new plan execution components
 from nlp2cmd.plan_execution import PlanExecutor
+from nlp2cmd.plan_execution.replacement_steps import sanitize_replacement_steps
 
 
 # Maximum total steps allowed in a plan (including fallback-injected steps)
@@ -45,32 +46,7 @@ class PlanExecutionMixin:
 
         This is not a security boundary; it is a robustness filter.
         """
-        sanitized: list[dict[str, Any]] = []
-        for s in steps or []:
-            if not isinstance(s, dict):
-                continue
-            action = str(s.get("action") or "").strip()
-            params = s.get("params", {})
-            if not action:
-                continue
-            if not isinstance(params, dict):
-                params = {}
-
-            if action in {"save_env", "verify_env"}:
-                var_name = str(params.get("var_name") or "").strip()
-                if not var_name or var_name.upper() in {"UNKNOWN", "UNKNOWN_KEY"}:
-                    _debug(f"sanitize: dropping invalid {action} step (var_name={var_name!r})")
-                    continue
-
-            sanitized.append(
-                {
-                    "action": action,
-                    "params": params,
-                    **({"description": s.get("description", "")} if s.get("description") else {}),
-                    **({"store_as": s.get("store_as")} if s.get("store_as") else {}),
-                }
-            )
-        return sanitized
+        return sanitize_replacement_steps(steps)
 
     @staticmethod
     def _detect_desktop_steps(plan: Any) -> bool:
