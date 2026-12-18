@@ -257,6 +257,8 @@ class TemplateGenerator:
             return intent in _KUBERNETES_WITHOUT_NAME
         if intent in _EDITORS and name == 'file':
             return True
+        if (domain, intent, name) == ('sql', 'delete', 'where'):
+            return False  # without a condition it deletes every record
         return name in _OPTIONAL_PLACEHOLDERS | _OPTIONAL_BY_DOMAIN.get(domain, frozenset())
     
     def _find_alternative_template(
@@ -324,6 +326,8 @@ class TemplateGenerator:
             self._apply_sql_select_aggregation(result)
 
         result['where'] = where_clause
+        if intent == 'delete' and not where_clause:
+            del result['where']
         result['order'] = order_clause
         result['limit'] = limit_clause
         return result
@@ -1111,7 +1115,9 @@ class TemplateGenerator:
         result.setdefault('script', entities.get('target', 'script.sh'))
 
     def _shell_intent_service(self, entities: dict[str, Any], result: dict[str, Any]) -> None:
-        result.setdefault('service', entities.get('service', self._get_default('shell.default_service', os.environ.get('NLP2CMD_DEFAULT_SERVICE') or 'nginx')))
+        default = self._get_default('shell.default_service', os.environ.get('NLP2CMD_DEFAULT_SERVICE'))
+        if default:
+            result.setdefault('service', default)
 
     def _shell_intent_text_search_errors(self, result: dict[str, Any]) -> None:
         result.setdefault('file', self._get_default('shell.system_log_file', os.environ.get('NLP2CMD_DEFAULT_SYSTEM_LOG_FILE') or '/var/log/syslog'))

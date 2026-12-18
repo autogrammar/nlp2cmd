@@ -1,0 +1,75 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-100",
+  "summary": "Ask for a missing condition or service instead of guessing (PLF-167, PLF-168)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-100/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/generation/regex.py",
+    "src/nlp2cmd/generation/template_generator.py",
+    "tests/unit/test_missing_values.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "68c2970bec068c85cf87d51b80b07599a028c27b",
+    "targetBranch": "main",
+    "outcome": "A missing condition of DELETE and a missing service name are reported instead of guessed (PLF-167, PLF-168).",
+    "nonGoals": [
+      "Recognizing a record number such as \"rekord 5\" as a condition."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Make the condition of DELETE required and use a default service only when the user sets one.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/generation/template_generator.py",
+            "src/nlp2cmd/generation/regex.py",
+            "tests/unit/test_missing_values.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_missing_values.py"
+        ],
+        "evidence": "project/ticket-100/README.md"
+      }
+    ]
+  }
+}

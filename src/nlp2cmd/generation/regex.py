@@ -197,6 +197,10 @@ class RegexEntityExtractor:
         'service': [
             # Service name after systemctl commands
             r'(?:systemctl|sudo systemctl)\s+(?:start|stop|restart|reload|enable|disable|uruchom|zatrzymaj|zrestartuj)\s+([a-zA-Z0-9_-]+)',
+            # "restart redis", "uruchom ponownie redis", "restart the redis service"
+            r'^(?:(?:please|proszę|prosze)\s+)?(?:z?restartuj|restart|uruchom\s+ponownie)\s+(?:the\s+)?'
+            r'(?:(?:usługę|uslugę|usluge|serwis|service)\s+)?(?!(?:the|usługę|uslugę|usluge|serwis|service|please|proszę)\b)'
+            r'([a-zA-Z0-9_][\w.@-]*)',
             r'(?:uruchom|zatrzymaj|zrestartuj|restartuj|włącz|wyłącz)\s+(?:usługę|uslugę|usluge|serwis|service)\s+([a-zA-Z0-9_-]+)',
             r'(?:start|stop|restart)\s+(?:service|usługę|uslugę)\s+([a-zA-Z0-9_-]+)',
             r'(?:status)\s+(?:usługi|uslugi|uslug[ię]|serwisu|service)\s+([a-zA-Z0-9_-]+)',
