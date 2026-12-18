@@ -594,6 +594,47 @@ class FormHandler:
         
         return form_data
     
+    def _fill_field(self, page, selector: str, value: str) -> None:
+        """Fill one field and report it; a missing field is only reported."""
+        elem = page.query_selector(selector)
+        if not elem:
+            self.console.print(f"[yellow]Field not found: {selector}[/yellow]")
+            return
+        
+        tag = elem.evaluate('el => el.tagName.toLowerCase()')
+        is_checkbox = elem.get_attribute('type') == 'checkbox' or value == '__checkbox__'
+        if is_checkbox:
+            if not elem.is_checked():
+                elem.click()
+        elif tag == 'select':
+            elem.select_option(label=value)
+        else:
+            self._type_into(elem, value)
+        
+        page.wait_for_timeout(200)
+        self.console.print(f"[green]✓[/green] {'Checked' if is_checkbox else 'Filled'}: {selector}")
+    
+    @staticmethod
+    def _type_into(elem, value: str) -> None:
+        """Fill an input, textarea or contenteditable element."""
+        # Prefer fill without click to avoid pointer interception by overlays/icons.
+        try:
+            elem.fill(value)
+            return
+        except Exception:
+            pass
+        # Fallback: scroll, force-click and clear, then type.
+        for prepare in (
+            elem.scroll_into_view_if_needed,
+            lambda: elem.click(force=True),
+            lambda: elem.fill(''),
+        ):
+            try:
+                prepare()
+            except Exception:
+                pass
+        elem.type(value, delay=30)
+    
     def fill_form(
         self,
         page,
@@ -613,84 +654,7 @@ class FormHandler:
         """
         for selector, value in form_data.fields.items():
             try:
-                elem = page.query_selector(selector)
-                if not elem:
-                    self.console.print(f"[yellow]Field not found: {selector}[/yellow]")
-                    continue
-                
-                tag = elem.evaluate('el => el.tagName.toLowerCase()')
-                inp_type = elem.get_attribute('type') or ''
-                
-                # Handle checkbox
-                if inp_type == 'checkbox' or value == '__checkbox__':
-                    is_checked = elem.is_checked()
-                    if not is_checked:
-                        elem.click()
-                    page.wait_for_timeout(200)
-                    self.console.print(f"[green]✓[/green] Checked: {selector}")
-                    continue
-                
-                if tag == 'select':
-                    elem.select_option(label=value)
-                elif tag in ('input', 'textarea'):
-                    # Prefer fill without click to avoid pointer interception by overlays/icons.
-                    try:
-                        elem.fill(value)
-                    except Exception:
-                        # Fallback: scroll and force-click, then type.
-                        try:
-                            elem.scroll_into_view_if_needed()
-                        except Exception:
-                            pass
-                        try:
-                            elem.click(force=True)
-                        except Exception:
-                            pass
-                        try:
-                            elem.fill('')
-                        except Exception:
-                            pass
-                        elem.type(value, delay=30)
-                elif tag == 'div' or elem.get_attribute('contenteditable') == 'true':
-                    # Handle contenteditable divs and div-based inputs
-                    try:
-                        elem.fill(value)
-                    except Exception:
-                        try:
-                            elem.scroll_into_view_if_needed()
-                        except Exception:
-                            pass
-                        try:
-                            elem.click(force=True)
-                        except Exception:
-                            pass
-                        try:
-                            elem.fill('')  # Clear existing content
-                        except Exception:
-                            pass
-                        elem.type(value, delay=30)
-                else:
-                    # Fallback for other element types
-                    try:
-                        elem.fill(value)
-                    except Exception:
-                        try:
-                            elem.scroll_into_view_if_needed()
-                        except Exception:
-                            pass
-                        try:
-                            elem.click(force=True)
-                        except Exception:
-                            pass
-                        try:
-                            elem.fill('')
-                        except Exception:
-                            pass
-                        elem.type(value, delay=30)
-                
-                page.wait_for_timeout(200)
-                self.console.print(f"[green]✓[/green] Filled: {selector}")
-                
+                self._fill_field(page, selector, value)
             except Exception as e:
                 self._print_yaml(
                     {
