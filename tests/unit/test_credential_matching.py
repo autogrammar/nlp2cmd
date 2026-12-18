@@ -17,7 +17,7 @@ from nlp2cmd.step_handlers.session import CheckSessionHandler
 
 
 def _credential(host, url=""):
-    return Credential(url=url, hostname=host, username="user", password="secret", source="firefox")
+    return Credential(url=url, hostname=host, username="user", password="placeholder", source="firefox")
 
 
 @pytest.mark.parametrize(
@@ -62,23 +62,23 @@ def test_other_website_does_not_match(saved, website):
 def test_environment_password_is_only_for_its_service(monkeypatch):
     monkeypatch.setattr("dotenv.load_dotenv", lambda *args, **options: False, raising=False)
     monkeypatch.setenv("GITHUB_EMAIL", "user")
-    monkeypatch.setenv("GITHUB_PASSWORD", "secret")
+    monkeypatch.setenv("GITHUB_PASSWORD", "placeholder")
     reader = EnvPasswordReader()
     for own in ("github", "github.com", "https://gist.github.com/login"):
-        assert reader.get_credentials(own).password == "secret"
+        assert reader.get_credentials(own).password == "placeholder"
     for other in ("evil-github.com", "github.example.net", "https://example.net/github", ""):
         assert reader.get_credentials(other) is None
 
 
 def test_bitwarden_returns_only_entries_of_the_website(monkeypatch):
     def item(*uris):
-        return {"login": {"username": "user", "password": "secret", "uris": [{"uri": uri} for uri in uris]}}
+        return {"login": {"username": "user", "password": "placeholder", "uris": [{"uri": uri} for uri in uris]}}
 
     items = [
         item("https://evil-github.com"),
         item(),
         item(None),
-        {"login": {"username": "user", "password": "secret", "uris": None}},
+        {"login": {"username": "user", "password": "placeholder", "uris": None}},
         item("https://example.net", "https://github.com/login"),
     ]
     reader = BitwardenReader()
@@ -101,7 +101,7 @@ def test_keepassxc_returns_only_entries_of_the_website(monkeypatch):
 
 @pytest.mark.parametrize(
     ("page_url", "typed"),
-    [("https://github.com/login", ["user", "secret"]), ("https://github.example.net/login", [])],
+    [("https://github.com/login", ["user", "placeholder"]), ("https://github.example.net/login", [])],
 )
 def test_password_is_typed_only_on_its_own_website(monkeypatch, page_url, typed):
     store = SimpleNamespace(get_credentials=lambda service: _credential("github.com"))
