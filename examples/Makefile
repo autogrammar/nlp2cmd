@@ -29,7 +29,7 @@ all:
 	@echo "To może zająć dużo czasu. Ctrl+C aby przerwać."
 	@sleep 3
 	@export NLP2CMD_KEYWORD_DETECTOR_CONFIG="$(CURDIR)/../data/keyword_intent_detector_config.json"; \
-	export NLP2CMD_PATTERNS_FILE="$(CURDIR)/../data/patterns.json"; \
+	export NLP2CMD_PATTERNS_FILE="$(CURDIR)/../src/nlp2cmd/data/patterns.json"; \
 	export NLP2CMD_EXAMPLES_NONINTERACTIVE="1"; \
 	export PYTHONPATH="$(CURDIR)/../src:$$PYTHONPATH"; \
 	for dir in 0*; do \
@@ -47,7 +47,7 @@ all:
 	@if [ -d "$@" ]; then \
 		cd "$@"; \
 		export NLP2CMD_KEYWORD_DETECTOR_CONFIG="$(CURDIR)/../data/keyword_intent_detector_config.json"; \
-		export NLP2CMD_PATTERNS_FILE="$(CURDIR)/../data/patterns.json"; \
+		export NLP2CMD_PATTERNS_FILE="$(CURDIR)/../src/nlp2cmd/data/patterns.json"; \
 		export NLP2CMD_EXAMPLES_NONINTERACTIVE="1"; \
 		export PYTHONPATH="$(CURDIR)/../src:$$PYTHONPATH"; \
 		for subdir in */; do \

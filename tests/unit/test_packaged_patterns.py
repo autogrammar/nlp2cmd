@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -35,15 +34,8 @@ def test_command_works_outside_the_repository(installed, query, command):
     assert result.command == command
 
 
-def test_package_has_every_keyword_of_the_repository():
-    repository = json.loads((ROOT / "data/patterns.json").read_text(encoding="utf-8"))
-    package = json.loads((ROOT / "src/nlp2cmd/data/patterns.json").read_text(encoding="utf-8"))
-    missing = [
-        f"{domain}/{intent}: {word}"
-        for domain, intents in repository.items()
-        if isinstance(intents, dict)
-        for intent, words in intents.items()
-        for word in words
-        if word.lower() not in {known.lower() for known in package.get(domain, {}).get(intent, [])}
-    ]
-    assert missing == []
+@pytest.mark.parametrize("name", ["patterns.json", "templates.json"])
+def test_the_package_has_the_only_copy(name):
+    """A file in data/ would silently override the package inside the repository."""
+    assert (ROOT / "src/nlp2cmd/data" / name).is_file()
+    assert not (ROOT / "data" / name).exists()
