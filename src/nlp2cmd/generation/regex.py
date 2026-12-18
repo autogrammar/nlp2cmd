@@ -39,6 +39,21 @@ class ExtractionResult:
             self.metadata = {}
 
 
+# Requests that change one named file. They must match as a whole, so that
+# "usuń wszystkie pliki oprócz a.txt" is never read as a request for a.txt.
+_POLITE = r'^\s*(?:(?:please|proszę|prosze)\s+)?'
+_FILE_WORD = r'(?:(?:plik|pliku|plikowi|pliki|the\s+file|file)\s+)?'
+_FILE_NAME = r'(?P<file>(?!-)[\w.~+/-]*[./][\w.~+/-]*\w)'
+_MODE = r'(?P<mode>[0-7]{3,4}|[ugoa]*[+=-][rwxXst]+)'
+_END = r'\s*[.!]?\s*$'
+_REMOVE_FILE = _POLITE + r'(?:usuń|usun|skasuj|kasuj|delete|remove|rm)\s+' + _FILE_WORD + _FILE_NAME + _END
+_CHMOD = _POLITE + r'chmod\s+' + _MODE + r'\s+' + _FILE_NAME + _END
+_SET_PERMISSIONS = (
+    _POLITE + r'(?:zmień|zmien|ustaw|change|set)\s+(?:the\s+)?(?:uprawnienia|permissions)\s+(?:(?:of|for|dla)\s+)?'
+    + _FILE_WORD + _FILE_NAME + r'\s+(?:na|to)\s+' + _MODE + _END
+)
+
+
 class RegexEntityExtractor:
     """
     Extract entities from text using regex patterns.
@@ -103,6 +118,9 @@ class RegexEntityExtractor:
     }
     
     SHELL_PATTERNS: dict[str, list[str]] = {
+        'permissions': [_CHMOD, _SET_PERMISSIONS],
+        'permissions_file': [_CHMOD, _SET_PERMISSIONS],
+        'remove_file': [_REMOVE_FILE],
         'path': [
             # User folders patterns - MOST SPECIFIC FIRST
             r'(?:show|pokaż|list|wyświetl)\s+(?:user|użytkownik)\s+(?:folders?|foldery|katalogi|directories?)\b',
@@ -281,6 +299,7 @@ class RegexEntityExtractor:
         'container': [
             r'(?:kontener[a]?|container)\s+[`"\']?(\w[\w\-]*)[`"\']?',
             r'(?:w|in)\s+[`"\']?(\w[\w\-]*)[`"\']?\s+(?:kontener|container)',
+            r'^\s*docker\s+(?:stop|start|restart|kill|rm|logs)\s+(\w[\w.\-]*)\s*$',
         ],
         'image': [
             r'(?:obraz[u]?|image)\s+[`"\']?([\w\-/:\.]+)[`"\']?',
@@ -322,6 +341,7 @@ class RegexEntityExtractor:
             r'-n\s+(\w[\w\-]*)',
         ],
         'replica_count': [
+            r'(?:do|to)\s+(\d+)\s*[.!]?\s*$',
             r'(?:do|to)\s+(\d+)\s+(?:replik|replicas?|instancji|instances?)',
             r'(\d+)\s+(?:replik|replicas?|instancji|instances?)',
             r'--replicas[=\s]+(\d+)',
@@ -689,6 +709,9 @@ class RegexEntityExtractor:
         
         if not groups:
             return match.group(0)
+        
+        if 'mode' in match.groupdict():
+            return match['mode' if entity_type == 'permissions' else 'file']
         
         # For patterns with multiple groups, handle specially
         if entity_type == 'port' and len(groups) >= 2:

@@ -34,6 +34,14 @@ from nlp2cmd.generation.templates import (
 )
 
 
+# Words that can follow "pod" or "deployment" without being its name
+_NOT_A_RESOURCE_NAME = frozenset({
+    'and', 'do', 'from', 'i', 'in', 'logs', 'named', 'na', 'o', 'on', 'oraz', 'to', 'w', 'with', 'z', 'ze',
+})
+# Templates that use the namespace as a value, not as an option
+_KUBERNETES_BARE_NAMESPACE = frozenset({'config_set_context', 'cp', 'cp_to_pod'})
+
+
 @dataclass
 class TemplateResult:
     """Result of template generation."""
@@ -725,6 +733,15 @@ class TemplateGenerator:
         if 'replica_count' in result:
             result['replicas'] = result['replica_count']
 
+        # "pokaż pod status" does not name a pod, so a plain list stays a list
+        name = str(result.get('resource_name') or '')
+        if intent != 'get' and not result['name'] and name.lower() not in _NOT_A_RESOURCE_NAME:
+            result['name'] = name
+
+        namespace = str(result['namespace'])
+        if namespace and not namespace.startswith('-') and intent not in _KUBERNETES_BARE_NAMESPACE:
+            result['namespace'] = f'-n {namespace}'
+
         # Map name to pod for logs template (override empty default)
         if intent == 'logs' and result.get('name'):
             result['pod'] = result['name']
@@ -1055,6 +1072,12 @@ class TemplateGenerator:
     def _shell_intent_security_permissions(self, entities: dict[str, Any], result: dict[str, Any]) -> None:
         result.setdefault('file_path', entities.get('file_path', 'config.conf'))
 
+    def _shell_intent_remove(self, entities: dict[str, Any], result: dict[str, Any]) -> None:
+        result['target'] = entities.get('remove_file') or entities.get('target', '')
+
+    def _shell_intent_permissions_chmod(self, entities: dict[str, Any], result: dict[str, Any]) -> None:
+        result['file'] = entities.get('permissions_file') or entities.get('file', '')
+
     def _shell_intent_process_kill(self, result: dict[str, Any]) -> None:
         result.setdefault('pid', 'PID')
 
@@ -1221,6 +1244,8 @@ class TemplateGenerator:
             'dir_create': self._shell_intent_dir_create,
             'remove_all': self._shell_intent_remove_all,
             'file_operation': self._shell_intent_file_operation,
+            'permissions_chmod': self._shell_intent_permissions_chmod,
+            'remove': self._shell_intent_remove,
         }
         handler = file_handlers.get(intent)
         if handler is not None:
