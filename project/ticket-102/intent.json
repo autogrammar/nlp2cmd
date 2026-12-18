@@ -1,0 +1,75 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-102",
+  "summary": "Never change, escalate or delete without consent during recovery (PLF-171, PLF-172)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P0",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-102/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/cli/markdown_output.py",
+    "src/nlp2cmd/execution/runner.py",
+    "tests/unit/test_run_with_recovery.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "969503eb4dd2cfb0fc0e5728df6a445a6abab246",
+    "targetBranch": "main",
+    "outcome": "Recovery after a failed command never changes another file, uses sudo or deletes without a question (PLF-171, PLF-172, PLF-173, PLF-145).",
+    "nonGoals": [
+      "The recovery with a confirmation by the user does not change, except that comments are not executed."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 40,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "With auto_confirm, replace a path only in commands that only read, and do not start proposed commands that need more rights or remove something.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/execution/runner.py",
+            "src/nlp2cmd/cli/markdown_output.py",
+            "tests/unit/test_run_with_recovery.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_run_with_recovery.py"
+        ],
+        "evidence": "project/ticket-102/README.md"
+      }
+    ]
+  }
+}

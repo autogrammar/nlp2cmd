@@ -15,8 +15,11 @@ def _looks_like_rich_markup(text: str) -> bool:
     return bool(re.search(r"\[[/\a-zA-Z0-9_.-]+\]", text))
 
 
-def _render_to_text(renderable: Any) -> str:
-    """Render any Rich renderable or string to plain text (no markup tags)."""
+def _render_to_text(renderable: Any, *, markup: bool = True) -> str:
+    """Render any Rich renderable or string to plain text (no markup tags).
+
+    With markup=False a string is literal, so "[info]" stays visible.
+    """
     if renderable is None:
         return ""
     stream = io.StringIO()
@@ -25,7 +28,7 @@ def _render_to_text(renderable: Any) -> str:
         text = renderable.rstrip()
         if not text:
             return ""
-        if _looks_like_rich_markup(text):
+        if markup and _looks_like_rich_markup(text):
             capture_console.print(text, markup=True, highlight=False)
             return capture_console.export_text().rstrip()
         return text
@@ -60,10 +63,11 @@ def print_markdown_block(
     language: str = "text",
     title: Optional[str] = None,
     console: Optional[Console] = None,
+    markup: bool = True,
 ) -> None:
     """Print a renderable or string wrapped in a Markdown code block."""
     console = console or Console()
-    body = _render_to_text(renderable)
+    body = _render_to_text(renderable, markup=markup)
 
     md_title = _infer_markdown_title(language=language, body=body, title=title)
     if md_title:
@@ -130,8 +134,8 @@ class MarkdownBlockStream:
             self._console.print(f"```{self._language}", markup=False)
             self._open = True
 
-    def print(self, renderable: Any) -> None:
-        body = _render_to_text(renderable)
+    def print(self, renderable: Any, *, markup: bool = True) -> None:
+        body = _render_to_text(renderable, markup=markup)
         self._ensure_open()
         if body:
             self._console.print(body, markup=False)
