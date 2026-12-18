@@ -1,0 +1,88 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-074",
+  "summary": "Preserve quoted browser text and separate follow-up actions (PLF-142)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-074/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/adapters/browser.py",
+    "tests/unit/test_browser_form_queries.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "531345f21dd9c0fade231515f11a8c597473c7f2",
+    "targetBranch": "main",
+    "outcome": "PLF-142 / #91. Fix the additional cases found after PR #119. Preserve quoted type arguments with nested quotation marks, distinguish a trailing instruction from data and verify the resulting action sequence without a browser.",
+    "nonGoals": [
+      "No real browser, submission, external site, publication to a package registry or release.",
+      "No change to the execution engine, protected configuration, dependencies or packaged schema."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 55,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 2,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Use the matching closing delimiter for text and command masking. Keep literal punctuation and nested quotes, and parse follow-up instructions only outside the quoted argument.",
+      "components": [
+        {
+          "name": "browser",
+          "paths": [
+            "src/nlp2cmd/adapters/browser.py"
+          ]
+        },
+        {
+          "name": "verification",
+          "paths": [
+            "tests/unit/test_browser_form_queries.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this parser change and the focused regression tests in a reviewed change."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/unit/test_browser_form_queries.py tests/unit/test_browser_type_text.py tests/unit/test_browser_save_filename.py"
+        ],
+        "evidence": "Reproduce unrequested actions in quoted data and text corruption with explicit, negated and neutral suffixes. Ensure that quoted actions do not request typing, filling, pressing Enter or submitting a form."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/unit/test_browser_form_queries.py tests/unit/test_browser_type_text.py tests/unit/test_browser_save_filename.py",
+          "./project/governance-check.sh",
+          "wellman check --json"
+        ],
+        "evidence": "Preserve explicit operations after the closing quote and the literal text to be entered. Exercise both languages, run the browser tests and compare the baseline of 23,047 plans and 5,688 additional probes on both Python versions."
+      }
+    ]
+  }
+}
