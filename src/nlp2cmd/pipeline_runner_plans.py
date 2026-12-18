@@ -987,7 +987,7 @@ class PlanExecutionMixin:
         action = step.action
 
         console = Console()
-        print(f"DEBUG: _execute_plan_step called with action={action}", file=sys.stderr, flush=True)
+        _debug(f"_execute_plan_step called with action={action}")
 
         if StepDispatcher.has_handler(action):
             try:
