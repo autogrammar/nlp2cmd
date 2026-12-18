@@ -131,6 +131,32 @@ def test_failed_pre_check_is_reported_as_a_warning(run):
 
 
 @pytest.mark.parametrize(
+    ("value", "steps", "status"),
+    [
+        ("found", None, "ok_fallback"),
+        (None, [{"action": "wait", "params": {"ms": 1}}], "fallback_injected"),
+        (None, [{"action": "verify_env", "params": {}}], "failed_validation"),
+    ],
+)
+def test_status_of_a_step_that_fails_its_post_check(run, value, steps, status):
+    """A step with replacement steps did not succeed itself (PLF-157)."""
+    failed = SimpleNamespace(passed=False, message="wrong page", suggestion="", details={})
+    validator = SimpleNamespace(
+        validate_pre=lambda *args: OK,
+        validate_post=lambda action, *args: failed if action == "navigate" else OK,
+        summary=lambda: {},
+    )
+    fallback = SimpleNamespace(
+        generate_fallback=lambda context, page: SimpleNamespace(
+            success=True, strategy="llm", message="", extracted_value=value, replacement_steps=steps
+        )
+    )
+    orchestrator = StepOrchestrator(validator=validator, fallback_engine=fallback)
+    result, _ = run(_plan(ActionStep("navigate")), orchestrator)
+    assert result.data["steps"][0]["status"] == status
+
+
+@pytest.mark.parametrize(
     ("answer", "expected"),
     [((True, "chosen"), (True, "chosen")), ((False, ""), (False, "./recordings"))],
 )
