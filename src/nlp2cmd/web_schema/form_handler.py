@@ -9,6 +9,7 @@ Detects form fields on a page and fills them using:
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -75,6 +76,24 @@ _CSS_PATH_SCRIPT = """(node) => {
                         }
                         return parts.length ? parts.join(' > ') : null;
                     }"""
+
+
+def _without_form_scope_repeats(form_fields: list[FormField], page_fields: list[FormField]) -> list[FormField]:
+    """Page-wide fields minus one repeat per field already found inside a <form>.
+
+    Element handles from separate queries are distinct objects, so repeats
+    are matched by selector, counting duplicates: two radio inputs sharing a
+    name inside a form drop exactly two page-wide entries, and a same-named
+    input outside the form stays.
+    """
+    remaining = Counter(f.selector for f in form_fields)
+    kept: list[FormField] = []
+    for page_field in page_fields:
+        if remaining[page_field.selector] > 0:
+            remaining[page_field.selector] -= 1
+            continue
+        kept.append(page_field)
+    return kept
 
 
 def _query_all_or_empty(root, selector: str) -> list:
@@ -183,17 +202,22 @@ class FormHandler:
         # Prefer scanning inside <form> first (helps avoid picking site-wide search inputs).
         self._scan_forms(page, fields)
 
+        # The page-wide scan below finds the <form> fields again; collect it
+        # separately and drop those repeats (PLF-139).
+        page_fields: list[FormField] = []
+
         # Debug: Show all input fields found
         all_inputs = page.query_selector_all('input')
         self._print_yaml({"status": "form_inputs_total", "count": len(all_inputs)})
 
         inputs = page.query_selector_all(_TEXT_INPUT_SELECTOR)
         self._print_yaml({"status": "form_inputs_visible", "count": len(inputs)})
-        self._scan_inputs(page, inputs, fields)
+        self._scan_inputs(page, inputs, page_fields)
 
         textareas = page.query_selector_all('textarea')
         self._print_yaml({"status": "form_textareas", "count": len(textareas)})
-        self._scan_textareas(page, textareas, fields)
+        self._scan_textareas(page, textareas, page_fields)
+        fields.extend(_without_form_scope_repeats(fields, page_fields))
 
         # Contenteditable divs (often used as rich text editors)
         content_editables = page.query_selector_all('[contenteditable="true"]')
