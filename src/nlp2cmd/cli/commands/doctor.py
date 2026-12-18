@@ -21,11 +21,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-try:
-    import requests
-    HAS_REQUESTS = True
-except ImportError:
-    HAS_REQUESTS = False
+import httpx
 
 try:
     from rich.console import Console
@@ -132,15 +128,8 @@ class NP2CMDDoctor:
 
     def check_ollama_models(self) -> CheckResult:
         """Check if required Ollama models are available."""
-        if not HAS_REQUESTS:
-            return CheckResult(
-                name="Ollama Models",
-                status=Status.WARNING,
-                message="Cannot check models - requests library not available"
-            )
-
         try:
-            resp = requests.get(f"{self.ollama_host}/api/tags", timeout=5)
+            resp = httpx.get(f"{self.ollama_host}/api/tags", timeout=5)
             if resp.status_code != 200:
                 return CheckResult(
                     name="Ollama Models",
@@ -201,7 +190,7 @@ class NP2CMDDoctor:
                 fix_command=f"ollama pull {configured_model}"
             )
 
-        except requests.exceptions.ConnectionError:
+        except httpx.ConnectError:
             return CheckResult(
                 name="Ollama Models",
                 status=Status.ERROR,
@@ -382,7 +371,7 @@ class NP2CMDDoctor:
     def check_dependencies(self) -> CheckResult:
         """Check critical Python dependencies."""
         critical_deps = [
-            "requests",
+            "httpx",
             "transformers",
             "torch",
             "sentence_transformers",

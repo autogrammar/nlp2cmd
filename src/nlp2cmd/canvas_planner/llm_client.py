@@ -56,11 +56,7 @@ def _call_via_router(prompt: str, config: CanvasLLMConfig) -> str | None:
 
 
 def _call_via_ollama(prompt: str, config: CanvasLLMConfig) -> str | None:
-    try:
-        import requests
-    except ImportError:
-        log.debug("requests not available for canvas LLM")
-        return None
+    import httpx
 
     model = _normalize_ollama_model(config.model)
     if model.startswith("openrouter/"):
@@ -69,7 +65,7 @@ def _call_via_ollama(prompt: str, config: CanvasLLMConfig) -> str | None:
     resp = None
     for attempt in range(config.max_retries + 1):
         try:
-            resp = requests.post(
+            resp = httpx.post(
                 f"{config.ollama_url}/api/generate",
                 json={
                     "model": model,
