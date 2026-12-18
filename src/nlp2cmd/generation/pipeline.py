@@ -89,10 +89,12 @@ class RuleBasedPipeline:
         self.persist_results = persist_results
         self.metrics = metrics or PipelineMetrics()
         self.confidence_threshold = confidence_threshold if confidence_threshold is not None else 0.3
-        self.patterns = patterns  # Store for backward compatibility
+        self.patterns = patterns  # added to the built-in ones: {domain: {intent: [phrase, ...]}}
         
         # Initialize components
-        self.detector = KeywordIntentDetector(confidence_threshold=self.confidence_threshold)
+        self.detector = KeywordIntentDetector(
+            confidence_threshold=self.confidence_threshold, custom_patterns=patterns
+        )
         self.extractor = _create_default_extractor()
         self.template_generator = TemplateGenerator()
         
@@ -478,12 +480,12 @@ def create_pipeline(
     custom_patterns: Optional[dict] = None,
     **kwargs
 ) -> RuleBasedPipeline:
-    """Create a RuleBasedPipeline with default configuration."""
-    from nlp2cmd.generation.keywords.keyword_patterns import KeywordPatterns
-    
-    patterns = custom_patterns if custom_patterns else None
-    
+    """Create a RuleBasedPipeline, optionally with additional phrases.
+
+    The custom patterns have the form {domain: {intent: [phrase, ...]}}.
+    """
     return RuleBasedPipeline(
         confidence_threshold=confidence_threshold,
+        patterns=custom_patterns,
         **kwargs
     )
