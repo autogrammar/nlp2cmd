@@ -1,0 +1,81 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-080",
+  "summary": "Verify literal browser arguments in the default test suite (PLF-146)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-080/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "tests/unit/test_browser_literal_matrix.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "0d8cabc01dd02f465d75a79a08500e9f2d56a630",
+    "targetBranch": "main",
+    "outcome": "PLF-146 / #95. Make the release checks for PLF-142 repeatable under the normal Python test jobs. Reproduce the 5,688 additional plans used to verify quoted text, form searches, submission, press and save behavior.",
+    "nonGoals": [
+      "No browser, network service, real user data, protected settings, tags or registry uploads.",
+      "No parser or execution change and no added dependencies."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 49,
+    "budgets": {
+      "maxAffectedComponents": 1,
+      "maxImplementationFiles": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Generate small independent sets of synthetic requests and check the exact destination, sequence and argument using the public BrowserAdapter. Exercise the normal test suite without changing any workflow.",
+      "components": [
+        {
+          "name": "verification",
+          "paths": [
+            "tests/unit/test_browser_literal_matrix.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this test module in a reviewed change if the documented command semantics change."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/unit/test_browser_literal_matrix.py"
+        ],
+        "evidence": "Demonstrate the legacy text corruption on the parent of the quote fix. Check 5,220 typing cases, 180 searches and 288 file arguments with no browser execution. Plan a submission only for the 2,700 cases requesting one."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/unit/test_browser_literal_matrix.py",
+          "./project/governance-check.sh",
+          "wellman check --json"
+        ],
+        "evidence": "Verify the same plans on a clean wheel on Python 3.11 and 3.12. Confirm that each failure identifies the input. Verify the default test selection, Wellman and repository checks."
+      }
+    ]
+  }
+}
