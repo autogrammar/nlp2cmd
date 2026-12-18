@@ -265,73 +265,77 @@ class SessionPasswordStore:
     def print_diagnosis(self, *, verbose: bool = False) -> None:
         """Print a human-readable credential diagnosis to console."""
         from rich.console import Console
-        from rich.table import Table
 
         console = Console()
         self._ensure_loaded()
 
-        # Backends table
-        backends = self.list_backends()
-        console.print("\n[bold]🔐 Password Store — Backends[/bold]")
-        for name, active in backends.items():
-            icon = "[green]✓[/green]" if active else "[dim]✗[/dim]"
-            extra = ""
-            if name == "firefox" and active:
-                extra = f" ({self.cached_count} haseł)"
-            elif name == "keepassxc" and not active:
-                extra = " [dim](ustaw NLP2CMD_KEEPASSXC_DB)[/dim]"
-            elif name == "bitwarden" and not active:
-                extra = " [dim](ustaw BW_SESSION)[/dim]"
-            console.print(f"  {icon} {name}{extra}")
-
-        # Provider table
+        self._print_backends(console)
         results = self.diagnose_providers()
+        console.print(self._provider_table(results))
+        self._print_summary(console, results)
+
+        if verbose:
+            console.print(f"\n  [dim]Łącznie haseł w cache: {self.cached_count}[/dim]")
+            console.print(f"  [dim]Konfiguracja: NLP2CMD_PASSWORD_BACKEND={self._backend}[/dim]")
+
+    _BACKEND_INACTIVE_HINTS = {
+        "keepassxc": " [dim](ustaw NLP2CMD_KEEPASSXC_DB)[/dim]",
+        "bitwarden": " [dim](ustaw BW_SESSION)[/dim]",
+    }
+
+    def _backend_hint(self, name: str, active: bool) -> str:
+        """Extra text shown after a backend name in the diagnosis."""
+        if active:
+            return f" ({self.cached_count} haseł)" if name == "firefox" else ""
+        return self._BACKEND_INACTIVE_HINTS.get(name, "")
+
+    def _print_backends(self, console: Any) -> None:
+        console.print("\n[bold]🔐 Password Store — Backends[/bold]")
+        for name, active in self.list_backends().items():
+            icon = "[green]✓[/green]" if active else "[dim]✗[/dim]"
+            console.print(f"  {icon} {name}{self._backend_hint(name, active)}")
+
+    @staticmethod
+    def _provider_status(row: dict[str, Any]) -> str:
+        if row["has_api_key"] and row["has_login"]:
+            return "🟢"
+        if row["has_api_key"] or row["has_login"]:
+            return "🟡"
+        return "🔴"
+
+    @staticmethod
+    def _provider_login_cell(row: dict[str, Any]) -> str:
+        user_short = (row["login_user"] or "")[:25]
+        if row["has_login"]:
+            return f"[green]✓ {user_short}[/green]"
+        if row["has_user_only"]:
+            return f"[yellow]½ {user_short} (no pass)[/yellow]"
+        return "[dim]—[/dim]"
+
+    @classmethod
+    def _provider_table(cls, results: list[dict[str, Any]]) -> Any:
+        from rich.table import Table
+
         table = Table(title="\n🌐 API Provider Credentials", show_lines=False)
         table.add_column("Status", width=3)
         table.add_column("Provider", style="bold")
         table.add_column("API Key")
         table.add_column("Login (auto)")
         table.add_column("Source")
-
         for r in results:
-            if r["has_api_key"] and r["has_login"]:
-                status = "🟢"
-            elif r["has_api_key"] or r["has_login"]:
-                status = "🟡"
-            else:
-                status = "🔴"
-
             key_col = f"[green]✓ ${r['env_var']}[/green]" if r["has_api_key"] else "[dim]—[/dim]"
-
-            if r["has_login"]:
-                user_short = (r["login_user"] or "")[:25]
-                login_col = f"[green]✓ {user_short}[/green]"
-            elif r["has_user_only"]:
-                user_short = (r["login_user"] or "")[:25]
-                login_col = f"[yellow]½ {user_short} (no pass)[/yellow]"
-            else:
-                login_col = "[dim]—[/dim]"
-
             source_col = r["login_source"] or "[dim]—[/dim]"
+            table.add_row(cls._provider_status(r), r["service"], key_col, cls._provider_login_cell(r), source_col)
+        return table
 
-            table.add_row(status, r["service"], key_col, login_col, source_col)
+    @classmethod
+    def _print_summary(cls, console: Any, results: list[dict[str, Any]]) -> None:
+        statuses = [cls._provider_status(r) for r in results]
+        full, partial = statuses.count("🟢"), statuses.count("🟡")
+        none_ = statuses.count("🔴")
+        console.print(f"\n  [bold]Podsumowanie:[/bold] {full}🟢 {partial}🟡 {none_}🔴 z {len(results)} providerów")
 
-        console.print(table)
-
-        # Summary
-        total = len(results)
-        full = sum(1 for r in results if r["has_api_key"] and r["has_login"])
-        partial = sum(1 for r in results if (r["has_api_key"] or r["has_login"]) and not (r["has_api_key"] and r["has_login"]))
-        none_ = sum(1 for r in results if not r["has_api_key"] and not r["has_login"])
-
-        console.print(f"\n  [bold]Podsumowanie:[/bold] {full}🟢 {partial}🟡 {none_}🔴 z {total} providerów")
-
-        # Actionable suggestions
         if none_ > 0:
-            no_cred = [r["service"] for r in results if not r["has_api_key"] and not r["has_login"]]
+            no_cred = [r["service"] for r, status in zip(results, statuses, strict=True) if status == "🔴"]
             console.print(f"  [dim]Brak danych: {', '.join(no_cred)}[/dim]")
-            console.print(f"  [dim]Tip: Zaloguj się na te serwisy w Firefox, aby nlp2cmd mógł użyć auto-login.[/dim]")
-
-        if verbose:
-            console.print(f"\n  [dim]Łącznie haseł w cache: {self.cached_count}[/dim]")
-            console.print(f"  [dim]Konfiguracja: NLP2CMD_PASSWORD_BACKEND={self._backend}[/dim]")
+            console.print("  [dim]Tip: Zaloguj się na te serwisy w Firefox, aby nlp2cmd mógł użyć auto-login.[/dim]")
