@@ -1,0 +1,79 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-079",
+  "summary": "Report missing arguments instead of incomplete commands (PLF-158)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-079/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/generation/pipeline.py",
+    "src/nlp2cmd/generation/regex.py",
+    "src/nlp2cmd/generation/template_generator.py",
+    "tests/iterative",
+    "tests/unit/test_missing_arguments.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "01a906c09a1286742d39e0cf7cb4782e16396ccc",
+    "targetBranch": "main",
+    "outcome": "File names, permission modes and kubectl names from the request reach the generated command (PLF-158, part 1).",
+    "nonGoals": [
+      "Incomplete commands are still reported as a success; the next ticket for PLF-158 changes that together with five older tests.",
+      "The intent detector is in the nlp2cmd-intent package and is not changed here (PLF-160)."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Read a file only from a request that matches as a whole, and map recognized names in the template generator.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/generation/template_generator.py",
+            "src/nlp2cmd/generation/regex.py",
+            "src/nlp2cmd/generation/pipeline.py",
+            "tests/unit/test_missing_arguments.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_missing_arguments.py"
+        ],
+        "evidence": "project/ticket-079/README.md"
+      }
+    ]
+  }
+}
