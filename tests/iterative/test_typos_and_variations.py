@@ -28,7 +28,7 @@ class TestTyposAndVariations:
             ("doker images", "docker", "images", "docker images"),
             ("dokcer images", "docker", "images", "docker images"),
             ("doker run nginx", "docker", "run", "docker run nginx"),
-            ("dokcer stop kontener", "docker", "stop", "docker stop"),
+            ("dokcer stop kontener web", "docker", "stop", "docker stop web"),
             
             # Mixed case
             ("Doker PS", "docker", "list", "docker ps"),
@@ -194,12 +194,12 @@ class TestTyposAndVariations:
             ("cd", "unknown", "unknown", None),
             
             # Mixed domains
-            ("docker uruchom nginx", "docker", "run", "docker run"),
+            ("docker uruchom nginx", "docker", "run", "docker run nginx"),
             ("systemctl uruchom nginx", "shell", "service_start", "systemctl start nginx"),
             
             # Numbers and special characters
             ("uruchom nginx 8080", "shell", "service_start", "systemctl start nginx"),
-            ("doker run -p 8080:80 nginx", "docker", "run", "docker run -p 8080:80"),
+            ("doker run -p 8080:80 nginx", "docker", "run", "docker run -p 8080:80 nginx"),
             
             # Empty or whitespace
             ("", "unknown", "unknown", None),
