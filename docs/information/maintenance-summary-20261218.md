@@ -140,7 +140,7 @@ odróżnić kolejne kompilacje o tym samym numerze wersji.
 | [PLF-154](https://github.com/autogrammar/nlp2cmd/issues/112) | [#139](https://github.com/autogrammar/nlp2cmd/pull/139) | Pakiet zawiera brakujące wzorce poleceń. | Tak |
 | [PLF-157](https://github.com/autogrammar/nlp2cmd/issues/123) | [#140](https://github.com/autogrammar/nlp2cmd/pull/140) | Krok zastąpiony krokami zapasowymi ma poprawny status. | Tak |
 | [PLF-146](https://github.com/autogrammar/nlp2cmd/issues/95) | [#137](https://github.com/autogrammar/nlp2cmd/pull/137), [#141](https://github.com/autogrammar/nlp2cmd/pull/141) | Uzupełniono archiwum źródłowe i opis zmian. | Tak |
-| [PLF-153](https://github.com/autogrammar/nlp2cmd/issues/111) | [#142](https://github.com/autogrammar/nlp2cmd/pull/142) | Program nie używa już modułu, który czytał dane ze stałej ścieżki na jednym komputerze. | Nie |
+| [PLF-153](https://github.com/autogrammar/nlp2cmd/issues/111) | [#142](https://github.com/autogrammar/nlp2cmd/pull/142), [#145](https://github.com/autogrammar/nlp2cmd/pull/145) | Program i dokumentacja nie używają już modułu, który czytał dane ze stałej ścieżki na jednym komputerze. | Nie |
 
 ### Dlaczego testy pakietu były potrzebne
 
@@ -169,7 +169,7 @@ Plik wheel pozostał identyczny. Tę zmianę obejmuje ticket 078.
 ## Dalsze kroki
 
 1. Usunąć `data/patterns.json` i `data/templates.json` razem z testem, który porównuje je z pakietem. Katalog `data/` ma od [#144](https://github.com/autogrammar/nlp2cmd/pull/144) właściciela, więc można to zrobić zwykłym ticketem. Przed następnym wydaniem uruchomić testy z samego archiwum.
-2. Dokończyć usuwanie modułu z [PLF-153](https://github.com/autogrammar/nlp2cmd/issues/111) ([#143](https://github.com/autogrammar/nlp2cmd/pull/143), [#145](https://github.com/autogrammar/nlp2cmd/pull/145)) i poprawić rozpoznawanie czasowników ([PLF-160](https://github.com/autogrammar/nlp2cmd/issues/134)).
+2. Dokończyć usuwanie modułu z [PLF-153](https://github.com/autogrammar/nlp2cmd/issues/111) ([#143](https://github.com/autogrammar/nlp2cmd/pull/143)) i poprawić rozpoznawanie czasowników ([PLF-160](https://github.com/autogrammar/nlp2cmd/issues/134)).
 3. Pozostają [PLF-143](https://github.com/autogrammar/nlp2cmd/issues/92) (Ruff), [PLF-145](https://github.com/autogrammar/nlp2cmd/issues/94) (złożoność), [PLF-134](https://github.com/autogrammar/nlp2cmd/issues/79) (VALLM) i [PLF-113](https://github.com/autogrammar/nlp2cmd/issues/72) (status w szablonie ticketu).
 4. [PLF-116](https://github.com/autogrammar/nlp2cmd/issues/73), [PLF-112](https://github.com/autogrammar/nlp2cmd/issues/71) oraz VA-116 wymagają odrębnych decyzji o chronionej konfiguracji i rejestracji. Nie zmieniano tych ustawień.
 5. PLF-29710 i PLF-29712 dotyczą odpowiednio szkieletów ticketów w 18 repozytoriach i lokalnych commitów w 10 według wersji pierwszej. Przed porządkowaniem sprawdzić właściciela, kopię i historię każdej gałęzi. Zachować zmiany do osobnego przeglądu.

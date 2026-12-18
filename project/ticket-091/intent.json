@@ -22,7 +22,7 @@
   "conflictsWith": [],
   "integrationTicket": null,
   "delivery": {
-    "acceptedBaseSha": "1d712f63e2434c1da84ca3abef95340db56a9bec",
+    "acceptedBaseSha": "15e604bffe4b57cbcc7976a99d7d6fcb2849cf73",
     "targetBranch": "main",
     "outcome": "The maintenance summary describes the published 1.1.29 files and the known gap in the source archive.",
     "nonGoals": [
