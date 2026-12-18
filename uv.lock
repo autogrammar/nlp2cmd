@@ -2568,7 +2568,7 @@ wheels = [
 
 [[package]]
 name = "nlp2cmd"
-version = "1.1.29"
+version = "1.1.30"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
