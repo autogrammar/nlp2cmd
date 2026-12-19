@@ -48,6 +48,14 @@ class BrowserMultiActionMixin(
             return None
         if action == "fill_form":
             return self._legacy_multi_fill_form(state, action_spec, action_index)
+        if action == "submit":
+            return self._legacy_multi_submit(state, action_index)
+        if action == "type":
+            return self._legacy_multi_type(state, action_spec, action_index)
+        if action == "click":
+            return self._legacy_multi_click(state, action_spec, action_index)
+        if action == "press":
+            return self._legacy_multi_press(state, action_spec, action_index)
         if action in ("extract_company_websites_deep", "extract_companies"):
             return self._legacy_multi_extract_companies(state, action_spec, action_index)
         if action == "save_to_file":
@@ -91,14 +99,15 @@ class BrowserMultiActionMixin(
                                 "url": url,
                             },
                         )
-                if isinstance(a, dict) and str(a.get("action") or "") == "submit":
+                # A click can also send a form or delete something.
+                if isinstance(a, dict) and str(a.get("action") or "") in {"submit", "click"}:
                     return RunnerResult(
                         success=False,
                         kind="dom",
                         error="Action requires confirmation",
                         data={
                             "requires_confirmation": True,
-                            "confirmation_reason": "submit",
+                            "confirmation_reason": str(a["action"]),
                             "url": url,
                         },
                     )
