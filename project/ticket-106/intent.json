@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-106",
+  "summary": "Give each form field only its own value (PLF-178)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-106/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/web_schema/form_data_loader.py",
+    "tests/unit/test_form_field_values.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "e3ffd12f2c69bdb76d08d380e5e6cb39cc5c50d1",
+    "targetBranch": "main",
+    "outcome": "Each form field receives only its own value (PLF-178).",
+    "nonGoals": [
+      "The schema of the fields does not change."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Match whole words and prefer the pattern with the most words, then the more specific kind.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/web_schema/form_data_loader.py",
+            "tests/unit/test_form_field_values.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_form_field_values.py"
+        ],
+        "evidence": "project/ticket-106/README.md"
+      }
+    ]
+  }
+}

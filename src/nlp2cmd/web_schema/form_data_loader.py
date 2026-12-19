@@ -25,6 +25,46 @@ _FIND_ONLY = re.compile(
 )
 
 
+_KIND_OF_TYPE = {"email": "FORM_EMAIL", "tel": "FORM_PHONE"}
+# From the least to the most specific: "company name" is a company, "adres strony" a website.
+# Other kinds of the schema are between the name and the company.
+_GENERAL_KINDS = ("FORM_LASTNAME", "FORM_NAME")
+_SPECIFIC_KINDS = (
+    "FORM_COMPANY",
+    "FORM_MESSAGE",
+    "FORM_ADDRESS",
+    "FORM_CITY",
+    "FORM_SUBJECT",
+    "FORM_WEBSITE",
+    "FORM_PHONE",
+    "FORM_EMAIL",
+)
+
+
+def _rank(kind: str) -> int:
+    if kind in _GENERAL_KINDS:
+        return _GENERAL_KINDS.index(kind) - len(_GENERAL_KINDS)
+    return _SPECIFIC_KINDS.index(kind) + 1 if kind in _SPECIFIC_KINDS else 0
+
+
+def _words(text: str) -> list[str]:
+    """Words of a label or a name such as "contactPhone", "your_email" or "fullname"."""
+    text = re.sub(r"(?<=[a-ząćęłńóśźż])(?=[A-Z])", " ", text).lower()
+    text = re.sub(r"\b(full|your|contact)(?=(?:name|e?mail|phone)\b)", r"\1 ", text.replace("_", " "))
+    return re.findall(r"\w+", text)
+
+
+def _contains(text: list[str], words: list[str]) -> bool:
+    """Whether the words are next to each other in the text; longer words can be inflected."""
+
+    def same(word: str, expected: str) -> bool:
+        return word == expected or (len(expected) >= 5 and word.startswith(expected[:-1]))
+
+    return any(
+        all(map(same, text[start:], words)) for start in range(len(text) - len(words) + 1)
+    ) and bool(words)
+
+
 @dataclass
 class FormDataLoader:
     """
@@ -468,58 +508,46 @@ class FormDataLoader:
         field_placeholder: Optional[str] = None,
         field_type: Optional[str] = None,
     ) -> Optional[str]:
+        """Get the value for a form field, or None if the field is unknown or has no value.
+
+        1. The name, id, label or placeholder is a key of the data or the schema.
+        2. The type is "email" or "tel".
+        3. One of them contains the words of a schema pattern. The pattern with the most
+           words wins, then the more specific kind: "nazwa firmy" is the company.
         """
-        Get value for a form field based on its attributes.
-        
-        Tries to match field by:
-        1. Exact field name/id/label match
-        2. Partial match in mappings
-        3. Field type defaults
-        """
-        # Try exact matches first
         candidates = [
-            field_name,
-            field_id,
-            field_label,
-            field_placeholder,
+            re.sub(r"\s*\*\s*", "", text.lower().strip()).strip()  # "Name *" is a required field
+            for text in (field_name, field_id, field_label, field_placeholder)
+            if text
         ]
-        
         for candidate in candidates:
-            if not candidate:
-                continue
-            candidate_lower = candidate.lower().strip()
-            # Normalize by removing asterisks and extra whitespace (for required field indicators)
-            candidate_lower = re.sub(r'\s*\*\s*', '', candidate_lower).strip()
-            
-            # Direct match in field values
-            if candidate_lower in self._field_values:
-                return self._field_values[candidate_lower]
-            
-            # Check env mappings from schema
-            if candidate_lower in self._field_mappings:
-                env_key = self._field_mappings[candidate_lower]
-                if env_key in self._env_data:
-                    return self._env_data[env_key]
-        
-        # Try partial matching using schema mappings
+            if candidate in self._field_values:
+                return self._field_values[candidate]
         for candidate in candidates:
-            if not candidate:
-                continue
-            candidate_lower = candidate.lower().strip()
-            
-            for mapping_key, env_key in self._field_mappings.items():
-                if mapping_key in candidate_lower or candidate_lower in mapping_key:
-                    if env_key in self._env_data:
-                        return self._env_data[env_key]
-        
-        # Type-based defaults
-        if field_type == 'email':
-            return self._env_data.get('FORM_EMAIL')
-        elif field_type == 'tel':
-            return self._env_data.get('FORM_PHONE')
-        
+            if candidate in self._field_mappings:
+                return self._value_of_kind(self._field_mappings[candidate])
+        if field_type in _KIND_OF_TYPE:
+            return self._value_of_kind(_KIND_OF_TYPE[field_type])
+
+        texts = [_words(text) for text in (field_name, field_id, field_label, field_placeholder) if text]
+        matches = [
+            (len(words), _rank(kind), kind)
+            for pattern, kind in self._field_mappings.items()
+            if (field_type == "checkbox" or kind != "FORM_CONSENT")
+            for words in [_words(pattern)]
+            if any(_contains(text, words) for text in texts)
+        ]
+        return self._value_of_kind(max(matches)[2]) if matches else None
+
+    def _value_of_kind(self, env_key: str) -> Optional[str]:
+        """The value of an environment variable, or of any JSON key with the same meaning."""
+        if env_key in self._env_data:
+            return self._env_data[env_key]
+        for pattern, kind in self._field_mappings.items():
+            if kind == env_key and pattern in self._field_values:
+                return self._field_values[pattern]
         return None
-    
+
     def get_all_values(self) -> dict[str, str]:
         """Get all loaded form values."""
         return self._field_values.copy()
