@@ -1,9 +1,27 @@
-## [1.1.30] - 2026-12-18
+## [1.1.30] - 2026-12-19
+
+### Security
+
+- The automatic recovery after a failed command no longer deletes or changes a different file. With automatic confirmation, `rm ./data.txt` for a missing file was repeated with another file of the same name. This also concerned the HTTP service ([#170](https://github.com/autogrammar/nlp2cmd/pull/170)).
+- With automatic confirmation, nlp2cmd no longer repeats a command with `sudo` after "Permission denied". Commands that nlp2cmd or a model proposes are only shown if they remove or change something or need more rights ([#170](https://github.com/autogrammar/nlp2cmd/pull/170)).
+- A request to delete one record no longer gives `DELETE FROM users;` without a condition. The missing condition is reported ([#163](https://github.com/autogrammar/nlp2cmd/pull/163)).
 
 ### Changed
 
+- A request about an unnamed service, such as "zatrzymaj usługę", is rejected with `Missing for service_stop: service`. Before, it stopped nginx. Set `NLP2CMD_DEFAULT_SERVICE` to use a default service ([#163](https://github.com/autogrammar/nlp2cmd/pull/163)).
+- nlp2cmd requires `nlp2cmd-intent` 0.1.3.
 - The `NLP2CMD_USE_ENHANCED_CONTEXT` setting has no effect and the enhanced context detector is removed. It read its data from a fixed path that does not exist in an installed package, so it never found a pattern, and with the setting enabled every command failed. The web automation documentation no longer describes it ([#142](https://github.com/autogrammar/nlp2cmd/pull/142), [#143](https://github.com/autogrammar/nlp2cmd/pull/143), [#145](https://github.com/autogrammar/nlp2cmd/pull/145)).
 - `data/patterns.json` and `data/templates.json` are removed. Command patterns and templates come from one copy inside the package, so a command behaves the same in the source tree and after installation ([#147](https://github.com/autogrammar/nlp2cmd/pull/147)).
+
+### Fixed
+
+- A command that the user edits before it starts is the one that runs. Before, the original command ran ([#168](https://github.com/autogrammar/nlp2cmd/pull/168)).
+- A command that exceeds its timeout is stopped while its output is shown, and each line is shown when it arrives ([#168](https://github.com/autogrammar/nlp2cmd/pull/168)).
+- Text in square brackets, such as `[info]`, is visible in the output of a command. Before, it disappeared, and `[/y]` stopped the program ([#170](https://github.com/autogrammar/nlp2cmd/pull/170)).
+- Requests no longer select the opposite command: "docker compose down" started the containers, and "restart serwis nginx" restarted the computer. "remove file" is no longer read as "move file" ([nlp2dsl#10](https://github.com/autogrammar/nlp2dsl/pull/10), [nlp2dsl#18](https://github.com/autogrammar/nlp2dsl/pull/18)).
+- Phrases of several words, such as "system prune", are recognized regardless of the number of synonyms ([nlp2dsl#17](https://github.com/autogrammar/nlp2dsl/pull/17)).
+- Copying results to the clipboard with `xclip` no longer waits 3 seconds and is no longer reported as failed ([#158](https://github.com/autogrammar/nlp2cmd/pull/158), [#159](https://github.com/autogrammar/nlp2cmd/pull/159)).
+- The patterns given to `create_pipeline(custom_patterns=...)` are used ([#160](https://github.com/autogrammar/nlp2cmd/pull/160)).
 
 ## [1.1.29] - 2026-12-18
 

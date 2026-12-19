@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-103",
+  "summary": "Describe the 1.1.30 repairs and require nlp2cmd-intent 0.1.3 (PLF-162)",
+  "workstream": "governance",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-103/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "CHANGELOG.md",
+    "pyproject.toml"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "32111ac523c206ae870c4854bc606c61a1df54b7",
+    "targetBranch": "main",
+    "outcome": "The changelog describes all changes of 1.1.30, and nlp2cmd requires nlp2cmd-intent 0.1.3 (PLF-162).",
+    "nonGoals": [
+      "Publishing the package. uv.lock and VERSION belong to the integration workstream."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Require the published version of the detector that contains the repairs.",
+      "components": [
+        {
+          "name": "governance",
+          "paths": [
+            "CHANGELOG.md",
+            "pyproject.toml"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "uv build --wheel"
+        ],
+        "evidence": "project/ticket-103/README.md"
+      }
+    ]
+  }
+}

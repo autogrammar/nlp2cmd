@@ -56,7 +56,7 @@ dependencies = [
     "numpy>=1.24.0",
     "psutil>=5.9.0",
     "rapidfuzz>=3.0",
-    "nlp2cmd-intent>=0.1.2",
+    "nlp2cmd-intent>=0.1.3",
     "subactor-subllm>=0.1.0",
 ]
 
