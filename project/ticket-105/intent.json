@@ -1,0 +1,80 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-105",
+  "summary": "Fill, type, click, press and submit again in browser plans",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P0",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-105/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/pipeline_runner_browser_multi.py",
+    "src/nlp2cmd/pipeline_runner_browser_multi_forms.py",
+    "src/nlp2cmd/pipeline_runner_browser_multi_state.py",
+    "src/nlp2cmd/utils/form_field_filters.py",
+    "tests/unit/test_browser_multi_forms.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "df1f61fa28e6c2f004c20862ad63ba5fc4dcc687",
+    "targetBranch": "main",
+    "outcome": "Browser plans fill and send forms, type, click and press again, and report a failure if nothing was filled (PLF-174, PLF-175, PLF-176, PLF-145).",
+    "nonGoals": [
+      "extract_article is not restored here.",
+      "The choice of the value for a field (PLF-178) and the time of the site exploration (PLF-177) do not change."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 60,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Restore the steps as small methods of the form mixin; send only the form that was filled.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/nlp2cmd/pipeline_runner_browser_multi.py",
+            "src/nlp2cmd/pipeline_runner_browser_multi_forms.py",
+            "src/nlp2cmd/pipeline_runner_browser_multi_state.py",
+            "src/nlp2cmd/utils/form_field_filters.py",
+            "tests/unit/test_browser_multi_forms.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/unit/test_browser_multi_forms.py"
+        ],
+        "evidence": "project/ticket-105/README.md"
+      }
+    ]
+  }
+}

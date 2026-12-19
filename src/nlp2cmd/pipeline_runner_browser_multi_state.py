@@ -19,3 +19,5 @@ class MultiActionState:
     detected_form_fields: list[object] | None = None
     filled_any_form_field: bool = False
     saw_fill_form_action: bool = False
+    form_target: Any = None  # the page or the frame with the form
+    filled_selector: str | None = None

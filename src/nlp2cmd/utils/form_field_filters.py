@@ -77,7 +77,7 @@ def _looks_like_comment_form(fields: list) -> bool:
             _, name, fid, _, label, selector = _field_attrs(f)
             placeholder = str(getattr(f, "placeholder", "") or "").strip().lower()
             hay = " ".join([name, fid, selector, label, placeholder])
-            if "comment" in hay or name in {"author", "email", "url"}:
+            if "comment" in hay or name == "author":
                 return True
     except Exception:
         pass
