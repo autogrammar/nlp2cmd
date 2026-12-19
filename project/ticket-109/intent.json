@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-109",
+  "summary": "Extract articles again in browser plans (PLF-175)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-109/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/nlp2cmd/pipeline_runner_browser_multi.py",
+    "src/nlp2cmd/pipeline_runner_browser_multi_articles.py",
+    "tests/unit/test_browser_multi_articles.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "64e255ca7b0003779874bb80232de7a68ffaad46",
+    "targetBranch": "main",
+    "outcome": "The extract_article step lists or reads articles again instead of ending with Unsupported action (PLF-175).",
+    "nonGoals": [
+      "No model suggestions for selectors and no writes to the form schema.",
+      "The changelog belongs to the release."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 24,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Restore the step in its own mixin of the multi-action runner.",
+      "components": [
+        {
+          "name": "browser plan steps",
+          "paths": [
+            "src/nlp2cmd/pipeline_runner_browser_multi_articles.py",
+            "src/nlp2cmd/pipeline_runner_browser_multi.py",
+            "tests/unit/test_browser_multi_articles.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "pytest -q tests/unit/test_browser_multi_articles.py"
+        ],
+        "evidence": "List, single article, missing topic and empty page."
+      }
+    ]
+  }
+}

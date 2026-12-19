@@ -7,6 +7,7 @@ from typing import Any, Literal, Optional
 
 from rich.console import Console
 
+from nlp2cmd.pipeline_runner_browser_multi_articles import BrowserMultiArticleMixin
 from nlp2cmd.pipeline_runner_browser_multi_extract import BrowserMultiExtractMixin
 from nlp2cmd.pipeline_runner_browser_multi_forms import BrowserMultiFormMixin
 from nlp2cmd.pipeline_runner_browser_multi_nav import BrowserMultiNavMixin
@@ -25,6 +26,7 @@ ActionOutcome = RunnerResult | Literal["continue"] | None
 class BrowserMultiActionMixin(
     BrowserMultiNavMixin,
     BrowserMultiFormMixin,
+    BrowserMultiArticleMixin,
     BrowserMultiExtractMixin,
     BrowserMultiPersistMixin,
 ):
@@ -56,6 +58,8 @@ class BrowserMultiActionMixin(
             return self._legacy_multi_click(state, action_spec, action_index)
         if action == "press":
             return self._legacy_multi_press(state, action_spec, action_index)
+        if action == "extract_article":
+            return self._legacy_multi_extract_article(state, action_spec, action_index)
         if action in ("extract_company_websites_deep", "extract_companies"):
             return self._legacy_multi_extract_companies(state, action_spec, action_index)
         if action == "save_to_file":
