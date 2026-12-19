@@ -1,3 +1,18 @@
+## [1.1.31] - 2026-12-19
+
+### Fixed
+
+- Browser plans fill forms again. Before, `fill_form` filled nothing and reported success. If no field can be filled, the step fails and nothing is sent ([#178](https://github.com/autogrammar/nlp2cmd/pull/178)).
+- The plan steps `type`, `click`, `press` and `submit` work again. Before, they ended with "Unsupported action". `submit` uses the button of the filled form, and text for one field is never typed into another one ([#178](https://github.com/autogrammar/nlp2cmd/pull/178)).
+- A form with a field named `email` or `url` is no longer ignored as a comment form ([#178](https://github.com/autogrammar/nlp2cmd/pull/178)).
+- A form field gets only its own value. Before, "Nazwa firmy" could get the name of a person, and a company field the message. A known field without a value stays empty ([#179](https://github.com/autogrammar/nlp2cmd/pull/179)).
+- "kubectl pokaż pody" and "docker compose zatrzymaj" give the matching command again ([nlp2dsl#20](https://github.com/autogrammar/nlp2dsl/pull/20)).
+
+### Changed
+
+- A click in a plan with several steps needs a confirmation, as it already does in a single step ([#178](https://github.com/autogrammar/nlp2cmd/pull/178)).
+- nlp2cmd requires `nlp2cmd-intent` 0.1.4. It reads the verb of a delete request itself, so the correction in nlp2cmd is removed ([#172](https://github.com/autogrammar/nlp2cmd/pull/172)).
+
 ## [1.1.30] - 2026-12-19
 
 ### Security
