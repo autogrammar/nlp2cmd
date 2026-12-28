@@ -88,7 +88,8 @@
           "compose*.yaml",
           "compose*.y*ml",
           "docker-compose*.y*ml",
-          "docker-compose*.yml"
+          "docker-compose*.yml",
+          ".cache"
         ]
       },
       "infrastructure": {
@@ -255,7 +256,7 @@
   "stacks": [],
   "standard": {
     "id": "wellmanifest/new-project",
-    "version": "0.20.160"
+    "version": "0.20.187"
   },
   "ticket": {
     "activeStatuses": [

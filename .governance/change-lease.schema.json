@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://wellmanifest.dev/schemas/change-lease/v1",
+  "$id": "https://wellmanifest.com/schemas/change-lease/v1",
   "title": "Wellmanifest multi-agent change lease",
   "oneOf": [
     {"$ref": "#/$defs/lease"},

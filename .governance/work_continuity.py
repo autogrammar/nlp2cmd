@@ -1055,14 +1055,62 @@ def intent_state(root: Path, ticket: str) -> tuple[dict[str, Any], str, str, str
 
 
 def parse_pending(value: str) -> dict[str, Any]:
-    fields = value.split(",", 3)
-    if len(fields) not in {3, 4}:
-        fail("GOV-CONTINUITY-001", "--pending expects kind,state,idempotencyKey[,effectRef]")
+    text = value.strip()
+    example = (
+        "Example: --pending validation,in-flight,"
+        "idempotency:continuity-validation,receipt:run/42"
+    )
+    if text.startswith("{"):
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as error:
+            fail(
+                "GOV-CONTINUITY-001",
+                f"--pending JSON is invalid ({error.msg}); expected kind, state, "
+                f"idempotencyKey and optional effectRef. {example}",
+            )
+        required = {"kind", "state", "idempotencyKey"}
+        allowed = required | {"effectRef"}
+        if not isinstance(data, dict) or not required <= set(data) or not set(data) <= allowed:
+            fail(
+                "GOV-CONTINUITY-001",
+                "--pending JSON must be an object with kind, state, idempotencyKey "
+                f"and optional effectRef. {example}",
+            )
+        fields = [
+            data["kind"],
+            data["state"],
+            data["idempotencyKey"],
+            data.get("effectRef"),
+        ]
+    else:
+        fields = text.split(",")
+        if len(fields) not in {3, 4}:
+            fail(
+                "GOV-CONTINUITY-001",
+                f"--pending received {len(fields)} field(s) from {value!r}; expected "
+                "3 or 4 comma-separated fields: kind,state,idempotencyKey[,effectRef]. "
+                f"Use commas, quote the value, and repeat --pending per effect. {example}",
+            )
+        fields = [field.strip() for field in fields]
+    kind, state, idempotency_key = fields[:3]
+    effect_ref = fields[3] if len(fields) == 4 and fields[3] else None
+    if not all(isinstance(item, str) and item for item in (kind, state, idempotency_key)):
+        fail(
+            "GOV-CONTINUITY-001",
+            "--pending kind, state and idempotencyKey must be non-empty strings. "
+            f"{example}",
+        )
+    if effect_ref is not None and not isinstance(effect_ref, str):
+        fail(
+            "GOV-CONTINUITY-001",
+            f"--pending effectRef must be a string or omitted. {example}",
+        )
     return {
-        "kind": fields[0],
-        "state": fields[1],
-        "idempotencyKey": fields[2],
-        "effectRef": fields[3] if len(fields) == 4 and fields[3] else None,
+        "kind": kind,
+        "state": state,
+        "idempotencyKey": idempotency_key,
+        "effectRef": effect_ref,
     }
 
 

@@ -49,6 +49,19 @@ task -> registered clone observation
    owner, fencing and the governance gate at the effect boundary. A saved
    report is evidence, never a replayable admission token.
 
+## Known causes of errors
+
+When the route is free, `--allocation-check` asks the host tool
+[`benefit`](https://github.com/semcod/benefit) (0.2.0 or newer) whether the
+project has a known cause of errors, such as an installed library that is older
+than the project requires. Such a cause refuses new work with this code and
+names the fix. Older libraries and urgent upstream defects are warnings.
+A missing tool, a timeout or unreadable output never refuses work.
+
+Apply the named fix and allocate again. If the repair itself needs the ticket,
+or other work must come first, set `NEW_PROJECT_ACCEPT_KNOWN_CAUSES` to the
+reason for that one command; the allocator prints the reason and the causes.
+
 For an unfinished `released` slot, ordinary owner handoff and checkout
 restoration deliberately remain unavailable. A protected host may use the
 independently published `resume_released` API only with independently

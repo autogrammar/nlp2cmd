@@ -87,6 +87,43 @@ def is_ancestor(repo: Path, commit: str, target: str) -> bool:
     return res.returncode == 0
 
 
+def _terminal_receipt_merged(repo: Path, head: str, target_branch: str, target_sha: str) -> bool:
+    """Accept a squash or rebased merge proven by a verified terminal receipt.
+
+    The receipt binds the exact ticket head to the commit that landed on the
+    target. Verification reuses the managed ticket activity policy: the
+    terminal commit must be an ancestor of the target and the head must be
+    integrated by ancestry or a verified rewritten patch. A missing or
+    invalid policy or registry keeps the fail-closed ancestry result.
+    """
+    try:
+        import ticket_activity as activity
+    except ImportError:
+        try:
+            from scripts import ticket_activity as activity
+        except ImportError:
+            return False
+    try:
+        policy = activity.load_policy(repo)
+        registry = activity.registry_path(repo, policy)
+        if not os.path.lexists(registry):
+            return False
+        rows = activity._validate_registry(
+            activity._load(registry), activity.repository_ref(repo)
+        )
+        for receipt in rows:
+            if receipt.get("headSha") != head or receipt.get("targetBranch") != target_branch:
+                continue
+            rule = policy["terminalOutcomes"].get(receipt.get("outcome"))
+            if not isinstance(rule, dict) or rule.get("releasesReservation") is not True:
+                continue
+            if activity._terminal_verified(repo, receipt, rule, target_sha):
+                return True
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError):
+        return False
+    return False
+
+
 def _commit(repo: Path, ref: str) -> str | None:
     result = git_cmd(repo, "rev-parse", "--verify", ref + "^{commit}")
     value = result.stdout.strip()
@@ -482,16 +519,22 @@ def is_safe_ignored_runtime_path(worktree: Path, relpath: str) -> bool:
     top = parts[0]
     leaf = parts[-1]
     if len(parts) == 1 and (
-        top in SAFE_TOP_LEVEL_RUNTIME_NAMES
-        or top.startswith(".coverage.")
+        top.startswith(".coverage.")
         or top.endswith(".egg-info")
     ):
+        return True
+    # Git lists the contents of a runtime root individually when the root holds
+    # its own ignore file (ruff writes ``.ruff_cache/.gitignore``) or when only a
+    # subdirectory is ignored (``.planfile/sprints/``). An ignored entry below an
+    # allowlisted root is as disposable as the root itself; tracked files are
+    # never listed here, so they are never removed.
+    if top in SAFE_TOP_LEVEL_RUNTIME_NAMES:
         return True
     if leaf == "__pycache__" or leaf.endswith((".pyc", ".pyo")):
         return True
     if leaf.endswith(".egg-info") and len(parts) <= 3:
         return True
-    if len(parts) == 2 and top == ".subactor" and leaf in SAFE_SUBACTOR_RUNTIME_DIRS:
+    if len(parts) >= 2 and top == ".subactor" and parts[1] in SAFE_SUBACTOR_RUNTIME_DIRS:
         return True
     if clean == ".subactor":
         subactor_dir = worktree / ".subactor"
@@ -700,7 +743,9 @@ def prune_merged_worktrees(
                 skip("dirty (uncommitted, untracked or ignored data)")
                 continue
 
-        if not is_ancestor(repo, head, target_sha):
+        if not is_ancestor(repo, head, target_sha) and not _terminal_receipt_merged(
+            repo, head, target_name, target_sha
+        ):
             skip(f"not merged into {target_ref}", head=head)
             continue
 
