@@ -45,16 +45,20 @@ idealnie zgodny z `allowedPaths`, a mandat i tak nie powstał na czas.
 
 ## Verification
 
-`./project/governance-check.sh` bez `--base` na gałęzi `ticket/NNN-*` sam
-wyznacza bazę jako `git merge-base HEAD origin/<target>` (target z
-`delivery.targetBranches` manifestu, a przy kilku z `delivery.targetBranch`
-ticketu) i bada zacommitowany zakres, więc brak kontraktu `delivery` jest
-wykrywany lokalnie. Brak `origin/<target>` kończy się `GOV-BASE-001` zamiast
-pustego `GOV-PASS`; wykonaj `git fetch origin <target>` albo podaj `--base`.
-Jawne `--base` lub `--changed-file` zawsze wygrywa. Na innych gałęziach i przy
-odłączonym HEAD wywołanie bez argumentów nadal bada tylko drzewo robocze.
-Chroniona bramka zakresowa potwierdza, że intent istnieje w pierwszym
-materialnym commicie.
+Przed pierwszym commitem na gałęzi `ticket/NNN-*` uruchamiaj
+`./project/governance-check.sh` **bez `--base`** (`--infer-ticket-base`
+wyznacza bazę jako `git merge-base HEAD origin/<target>` — gdzie `<target>`
+pochodzi z `delivery.targetBranches` manifestu, a przy kilku z
+`delivery.targetBranch` ticketu — oraz automatycznie włącza zmiany z indeksu
+i drzewa roboczego). Podanie jawnego `--base` bada wyłącznie zacommitowany
+zakres `BASE...HEAD` (i wypisuje na stderr ostrzeżenie, jeśli w drzewie
+roboczym istnieją niezacommitowane lub nieśledzone pliki); do jawnego
+sprawdzenia takich plików z `--base` użyj `--changed-file`. Brak
+`origin/<target>` kończy się `GOV-BASE-001` zamiast pustego `GOV-PASS`;
+wykonaj `git fetch origin <target>` albo podaj `--base`. Na innych gałęziach
+i przy odłączonym HEAD wywołanie bez argumentów bada wyłącznie drzewo
+robocze. Chroniona bramka zakresowa potwierdza, że intent istnieje w
+pierwszym materialnym commicie.
 
 Dowodem jest wyłącznie tryb zakresowy:
 

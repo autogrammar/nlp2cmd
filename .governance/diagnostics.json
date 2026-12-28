@@ -491,6 +491,11 @@
       "remediation": "Serialize the work or narrow allowedPaths until each changed path has exactly one owner.",
       "documentation": null
     },
+    "GOV-WORKSTREAM-005": {
+      "message": "A repository path has no owning workstream, so no ticket can change it.",
+      "remediation": "Add the path to a workstream's ownedPaths in the governance manifest through a governance ticket.",
+      "documentation": null
+    },
     "GOV-WORKTREE-OVERLAP-001": {
       "message": "Two worktrees of the same repository are changing the same paths.",
       "remediation": "Stop one writer, declare conflictsWith, or move the overlapping paths to a single ticket / integration workstream before merge.",

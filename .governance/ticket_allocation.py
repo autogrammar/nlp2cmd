@@ -22,10 +22,22 @@ SHA256 = re.compile(r"^sha256:[0-9a-f]{64}$")
 KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$")
 AGENT = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 WORKSTREAM = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+KIND_ALIASES = {"REPAIR": "BUG"}
 
 
 class AllocationError(ValueError):
     pass
+
+
+def normalize_kind(value: str) -> str:
+    kind = KIND_ALIASES.get(value.upper(), value)
+    if kind != value:
+        print(
+            f"GOV-CLASS-001: '{value}' is a lifecycle action, not a work kind; "
+            "using BUG. Pass --kind BUG to make the classification explicit.",
+            file=sys.stderr,
+        )
+    return kind
 
 
 def load_json(path: Path) -> dict:
@@ -115,7 +127,8 @@ def request_value(args: argparse.Namespace, config: dict) -> dict:
         raise AllocationError("agent has an invalid format")
     if not WORKSTREAM.fullmatch(args.workstream):
         raise AllocationError("workstream has an invalid format")
-    if args.kind not in {"BUG", "FEATURE", "SERVICE"}:
+    kind = normalize_kind(args.kind)
+    if kind not in {"BUG", "FEATURE", "SERVICE"}:
         raise AllocationError("kind is outside the closed vocabulary")
     if args.priority not in {"P0", "P1", "P2", "P3"}:
         raise AllocationError("priority is outside the closed vocabulary")
@@ -130,7 +143,7 @@ def request_value(args: argparse.Namespace, config: dict) -> dict:
         "agent": args.agent,
         "workstream": args.workstream,
         "classification": {
-            "kind": args.kind,
+            "kind": kind,
             "priority": args.priority,
             "origin": args.origin,
         },

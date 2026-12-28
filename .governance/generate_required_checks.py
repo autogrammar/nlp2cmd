@@ -18,7 +18,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -530,7 +532,37 @@ def inspect_declaration(root: Path, write: bool) -> dict[str, Any]:
                 json.dumps(derived, indent=2) + "\n", encoding="utf-8"
             )
             entry["written"] = True
+            entry["registryRefresh"] = refresh_direct_pr_registry_cache(root)
     return entry
+
+
+def _resolve_refresh_script(repo_root: Path) -> Path | None:
+    configured = os.environ.get("VALIDATOR_REFRESH_SCRIPT", "").strip()
+    if configured:
+        candidate = Path(configured)
+        return candidate if candidate.is_file() and not candidate.is_symlink() else None
+    for parent in (repo_root, *repo_root.parents):
+        sibling = parent / "subactor" / "validator-agent" / "scripts" / "refresh-direct-pr-registry.sh"
+        if sibling.is_file() and not sibling.is_symlink():
+            return sibling
+    on_path = shutil.which("refresh-direct-pr-registry.sh")
+    return Path(on_path) if on_path else None
+
+
+def refresh_direct_pr_registry_cache(repo_root: Path) -> dict[str, Any]:
+    """Best-effort incremental cache refresh for validator-agent direct-PR rules."""
+    script = _resolve_refresh_script(repo_root)
+    if script is None:
+        return {"refreshed": False, "reason": "script_unavailable"}
+    command = [str(script), "--repo-root", str(repo_root)]
+    cache_dir = os.environ.get("VALIDATOR_DIRECT_PR_CACHE_DIR", "").strip()
+    if cache_dir:
+        command.extend(["--cache-dir", cache_dir])
+    try:
+        proc = subprocess.run(command, check=False, capture_output=True, text=True, timeout=30)
+        return {"refreshed": proc.returncode == 0, "returncode": proc.returncode}
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"refreshed": False, "reason": str(exc)}
 
 
 def main(argv: list[str] | None = None) -> int:

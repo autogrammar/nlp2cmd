@@ -9,6 +9,11 @@ i zarejestrowany w `governance/diagnostics.json`.
 `delivery.targetBranches` (domyślnie `main`): wprost (`git push origin main`),
 przez refspec (`HEAD:main`) albo usuwając ją. Repozytoria z profilem dostarczania
 `main-only-planfile`, `main-only-files` lub `local-audit` są zwolnione.
+Wyjątek bootstrapowy: jednorazowy pierwszy push bazowy na puste zdalne
+`refs/heads/<target>` (`remote_sha == 0000...`, brak wcześniejszej historii na remote)
+jest dopuszczony wyłącznie wtedy, gdy istnieje ważny lokalny paragon
+`.subactor/receipts/seed-baseline.json`, dokładnie jeden root-commit bez kodu
+produktowego i zweryfikowany zestaw plików `seed-profile:new-project-native`.
 
 ## Meaning
 

@@ -210,10 +210,15 @@ def _verify_terminal(root, request, lease):
                     and git(root, '--no-replace-objects', 'merge-base', lease['headSha'], receipt['headSha'])
                     == lease['headSha'], 'terminal_allocation_base_unverified')
         else:
-            require((branch_head or lease['headSha']) == receipt['headSha'], 'terminal_head_mismatch')
+            # A merged ticket branch may have been fast-forwarded from the PR head
+            # to the recorded merge commit. Both are exact hashes from the verified
+            # receipt; any other head remains refused.
+            accepted_heads = {receipt['headSha'], receipt['terminalSha']}
+            require((branch_head or lease['headSha']) in accepted_heads, 'terminal_head_mismatch')
         if tree.exists():
+            expected_head = branch_head or receipt['headSha']
             with directory(tree): pass
-            require(git(tree, 'rev-parse', 'HEAD') == receipt['headSha']
+            require(git(tree, 'rev-parse', 'HEAD') == expected_head
                     and git(tree, 'symbolic-ref', 'HEAD') == lease['branchRef']
                     and not git(tree, 'status', '--porcelain', '--untracked-files=all'), 'worktree_has_unpublished_work')
         return receipt

@@ -31,6 +31,11 @@ TERMINAL_REPLACEMENT_PHASES = {"merged", "closed", "cancelled", "released"}
 WORKTREES_ROOT = ".worktrees"
 LEASE_ROOT = ".subactor/leases"
 MAX_LEASE_BYTES = 65536
+# Removing a ticket ref deletes no delivery content, so only a live delivery
+# keeps fencing the removal. Finished deliveries stay removable (ticket-487).
+DELETE_OPERATION = "delete"
+LIVE_WRITER_PHASES = {"claimed", "editing", "validating"}
+TARGET_MANIFESTS = (".governance/manifest.json", ".governance/manifest.base.json", "governance/manifest.hub.json")
 TRANSITIONS = {
     "heartbeat": {phase: phase for phase in PHASES - {"released"}},
     "begin-edit": {"claimed": "editing"},
@@ -417,8 +422,84 @@ def canonical_owner_repository(url: str) -> str | None:
     return None
 
 
+def declared_target_branches(root: Path) -> list[str]:
+    """Delivery target branches, read exactly like the managed pre-push hook."""
+    for relative in TARGET_MANIFESTS:
+        path = root / relative
+        if not path.is_file():
+            continue
+        try:
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, ValueError):
+            continue
+        delivery = manifest.get("delivery") if isinstance(manifest, dict) else None
+        if not isinstance(delivery, dict) or "targetBranches" not in delivery:
+            continue
+        branches = delivery["targetBranches"]
+        if (isinstance(branches, list) and branches
+                and all(isinstance(name, str) and name and not any(c.isspace() for c in name)
+                        for name in branches)):
+            return list(branches)
+    return ["main"]
+
+
+def lease_is_live(lease: dict[str, Any]) -> bool:
+    """True only while an unexpired writer still holds the delivery."""
+    try:
+        times = [datetime.fromisoformat(lease[key].replace("Z", "+00:00").replace("z", "+00:00"))
+                 for key in ("issuedAt", "heartbeatAt", "expiresAt")]
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return False
+    now = datetime.now(timezone.utc)
+    return (times[0] <= times[1] <= now < times[2]
+            and lease.get("phase") in LIVE_WRITER_PHASES
+            and not lease.get("publicationFrozen"))
+
+
+def merged_into_target(git, sha: str, branches: list[str]) -> str | None:
+    """Return the declared branch that already contains ``sha``, if any."""
+    for branch in branches:
+        for ref in (f"refs/remotes/origin/{branch}", f"refs/heads/{branch}"):
+            try:
+                git("merge-base", "--is-ancestor", sha, ref)
+            except subprocess.CalledProcessError:
+                continue
+            return branch
+    return None
+
+
+def deletion_findings(root: Path, git, primary: Path, ref: str, sha: str, worktree_id: str,
+                      owners: list[dict[str, str]], actor: str, session: str,
+                      revision: str, fencing: str) -> list[dict[str, Any]]:
+    """Fence a ticket ref deletion by delivery state instead of by worktree alone.
+
+    Deleting a ref removes no delivery content. A live writer still owns the
+    removal, exactly like a push. Once the delivery finished - the tip is merged
+    into a declared target branch and no writer holds the lease - the ref stays
+    removable, so a merged ticket branch can be retired after the worktree and
+    lease are gone. Anything else fails closed.
+    """
+    if not GIT_SHA_RE.fullmatch(sha or "") or set(sha) == {"0"}:
+        return [finding("GOV-CHANGE-LEASE-001", "Deletion requires the exact remote tip sha being removed.")]
+    lease: dict[str, Any] | None = None
+    if len(owners) == 1:
+        try:
+            lease = read_writer_lease(primary / LEASE_ROOT / (worktree_id + ".json"))
+        except (OSError, ValueError):
+            lease = None
+    if isinstance(lease, dict) and not validate_lease(lease) and lease_is_live(lease):
+        if (lease.get("ownerActor") != actor or lease.get("ownerSession") != session
+                or lease.get("leaseRevision") != int(revision)
+                or lease.get("fencingToken") != int(fencing)):
+            return [finding("GOV-CHANGE-LEASE-002", "Writer/session or controller fencing differs; use GOV-WORK-START accepted handoff, never copy the holder identity.")]
+        return []
+    if merged_into_target(git, sha, declared_target_branches(root)) is not None:
+        return []
+    return [finding("GOV-CHANGE-LEASE-004", "The ticket ref is neither held by a live writer nor merged into a declared target branch; finish or abandon the delivery through the controller before deleting it.")]
+
+
 def check_writer(root: Path, ref: str, operation: str, actor: str, session: str,
-                 revision: str, fencing: str) -> list[dict[str, Any]]:
+                 revision: str, fencing: str, sha: str = "") -> list[dict[str, Any]]:
     """Read the canonical controller projection; never renew or accept handoffs.
 
     Identity and CAS values must come from the invoking session, not this file.
@@ -444,12 +525,15 @@ def check_writer(root: Path, ref: str, operation: str, actor: str, session: str,
                    for row in rows if row]
         primary = Path(records[0]["worktree"]).resolve()
         owners = [row for row in records if row.get("branch") == ref]
-        if len(owners) != 1:
-            raise ValueError("Ticket ref needs exactly one registered canonical worktree")
         ticket = "ticket-" + match[1]
         slug = ref.split(match[1] + "-", 1)[1]
         worktree_id = ticket + "--" + slug
         expected = primary / WORKTREES_ROOT / worktree_id
+        if operation == DELETE_OPERATION:
+            return deletion_findings(root, git, primary, ref, sha, worktree_id, owners,
+                                     actor, session, revision, fencing)
+        if len(owners) != 1:
+            raise ValueError("Ticket ref needs exactly one registered canonical worktree")
         owner_worktree = Path(owners[0]["worktree"])
         if os.name == "nt":
             if owner_worktree.resolve() != expected.resolve() or expected.is_symlink():
@@ -503,7 +587,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     writer = sub.add_parser("writer-check")
     writer.add_argument("--root", type=Path, required=True)
     writer.add_argument("--ref", required=True)
-    writer.add_argument("--operation", choices=("commit", "push"), required=True)
+    writer.add_argument("--operation", choices=("commit", "push", DELETE_OPERATION), required=True)
+    writer.add_argument("--sha", default="",
+                        help="Exact remote tip sha a delete operation removes.")
     for name in ("actor", "session", "revision", "fencing"):
         variable = {"actor": "WRITER_ACTOR", "session": "WRITER_SESSION",
                     "revision": "LEASE_REVISION", "fencing": "FENCING_TOKEN"}[name]
@@ -515,7 +601,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv or sys.argv[1:])
     if args.command == "writer-check":
         findings = check_writer(args.root, args.ref, args.operation, args.actor, args.session,
-                                args.revision, args.fencing)
+                                args.revision, args.fencing, args.sha)
     elif args.command == "validate": findings = validate_document(args.document)
     elif args.command == "trace": findings = validate_trace(args.document)
     elif args.command == "repository": findings = validate_repository(args.root.resolve())
