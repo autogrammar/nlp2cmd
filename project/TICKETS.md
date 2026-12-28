@@ -109,4 +109,5 @@
 | **ticket-107** | [`README.md`](./ticket-107/README.md) | - | - | - | - | - |
 | **ticket-108** | [`README.md`](./ticket-108/README.md) | - | - | - | - | - |
 | **ticket-109** | [`README.md`](./ticket-109/README.md) | - | - | - | - | - |
+| **ticket-112** | [`README.md`](./ticket-112/README.md) | - | - | - | - | - |
 <!-- AUTO:TICKET_INDEX:END -->
